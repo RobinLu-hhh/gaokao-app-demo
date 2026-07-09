@@ -31,4 +31,20 @@ import PhoneFrame from '@/components/PhoneFrame.vue'
     background: var(--warm-50);
   }
 }
+
+/* 页面切换：右进左出，带缓动 */
+.slide-enter-active,
+.slide-leave-active {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.32s ease;
+  will-change: transform, opacity;
+}
+.slide-enter-from {
+  opacity: 0;
+  transform: translate3d(24px, 0, 0);
+}
+.slide-leave-to {
+  opacity: 0;
+  transform: translate3d(-24px, 0, 0);
+}
 </style>

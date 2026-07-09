@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 # ---------- 通用枚举 ----------
@@ -104,7 +104,7 @@ class RecommendationItem(CamelModel):
     province: str
     tier: TierKey
     estimated_rank: tuple[int, int]
-    admission_probability: float = Field(ge=0, le=1)
+    admission_probability: float = Field(ge=0, le=100)
     reference_score: int
     confidence: ConfidenceLevel
     reason: str
@@ -116,3 +116,61 @@ class ApiResponse(CamelModel):
     code: int = 0  # 0 = 成功；非 0 = 错误码
     message: str = "ok"
     data: object | None = None
+
+
+# ---------- 阶段4：用户体系 ----------
+CodePurpose = Literal["login", "register", "reset_password"]
+
+
+class SendCodeRequest(CamelModel):
+    email: EmailStr
+    purpose: CodePurpose = "login"
+
+
+class RegisterRequest(CamelModel):
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=8)
+    password: str = Field(min_length=6, max_length=64)
+    nickname: str = ""
+
+
+class LoginPasswordRequest(CamelModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=64)
+
+
+class LoginCodeRequest(CamelModel):
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=8)
+
+
+class UserPublic(CamelModel):
+    id: int
+    email: str
+    nickname: str = ""
+
+
+class AuthResult(CamelModel):
+    """登录/注册后返回给前端的载荷。"""
+
+    token: str
+    user: UserPublic
+
+
+class FormProfilePayload(CamelModel):
+    """与前端 FormState 对齐，除去 currentStep/lastSavedAt。"""
+
+    province: str = ""
+    province_code: str = ""
+    score: Optional[int] = None
+    rank: Optional[int] = None
+    rank_confidence: str = ""
+    rank_source: str = ""
+    primary_subject: str = ""
+    secondary_subjects: list[str] = Field(default_factory=list)
+    school_types: list[str] = Field(default_factory=list)
+    regions: list[dict] = Field(default_factory=list)
+    excluded_regions: list[str] = Field(default_factory=list)
+    majors: list[str] = Field(default_factory=list)
+    excluded_majors: list[str] = Field(default_factory=list)
+    weights: dict = Field(default_factory=dict)

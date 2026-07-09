@@ -10,15 +10,21 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.api import health, provinces, rank, recommendations
+from app.api import auth, health, profile, provinces, rank, recommendations
 from app.config import settings
+from app.core.logging_config import request_logging_middleware, setup_logging
+
+setup_logging(level="INFO")
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.version,
     description="高考志愿填报后端服务 —— 阶段1（mock 通路验证）",
 )
+
+app.add_middleware(BaseHTTPMiddleware, dispatch=request_logging_middleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,6 +41,8 @@ app.include_router(health.router, prefix=API_PREFIX)
 app.include_router(provinces.router, prefix=API_PREFIX)
 app.include_router(rank.router, prefix=API_PREFIX)
 app.include_router(recommendations.router, prefix=API_PREFIX)
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(profile.router, prefix=API_PREFIX)
 
 
 @app.get("/", include_in_schema=False)
@@ -48,6 +56,12 @@ async def root():
             f"{API_PREFIX}/provinces",
             f"{API_PREFIX}/rank/lookup",
             f"{API_PREFIX}/recommendations",
+            f"{API_PREFIX}/auth/send-code",
+            f"{API_PREFIX}/auth/register",
+            f"{API_PREFIX}/auth/login",
+            f"{API_PREFIX}/auth/login-code",
+            f"{API_PREFIX}/auth/me",
+            f"{API_PREFIX}/profile",
         ],
     }
 

@@ -1,0 +1,102 @@
+# ============================================================
+# 高考志愿填报 · Docker Compose 部署
+# ============================================================
+#
+# 快速启动：
+#   1. 确保根目录有 .env 文件（已从 .env.docker 复制并填值）
+#   2. docker compose up -d --build
+#   3. 访问 http://<服务器IP>
+#
+# 服务清单：
+#   mysql    → MySQL 8.0，数据持久化到 ./mysql_data
+#   backend  → FastAPI + uvicorn，端口 8000（仅内网）
+#   frontend → Nginx 反向代理 + Vue 静态文件，端口 80（对外）
+# ============================================================
+
+name: gaokao
+
+services:
+  # ---- MySQL ----
+  mysql:
+    image: mysql:8.0
+    container_name: gaokao-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${MYSQL_USER:-gaokao_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gaokao_app_dev_2026}
+      MYSQL_DATABASE: ${MYSQL_DB:-gaokao_zhiyuan}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/app/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports:
+      - "127.0.0.1:3307:3306"   # 宿主机 3307 → 容器 3306（避开本机已有 MySQL）
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ---- FastAPI 后端 ----
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gaokao-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # 数据源
+      DATA_SOURCE: ${DATA_SOURCE:-llm}
+      # MySQL（Docker 内部用服务名 mysql 通讯）
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-gaokao_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DB: ${MYSQL_DB:-gaokao_zhiyuan}
+      MYSQL_ECHO: "false"
+      # DeepSeek
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      DEEPSEEK_TIMEOUT: ${DEEPSEEK_TIMEOUT:-60}
+      LLM_FALLBACK_TO_MOCK: ${LLM_FALLBACK_TO_MOCK:-true}
+      # JWT
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_HOURS: ${JWT_EXPIRE_HOURS:-168}
+      # SMTP
+      SMTP_HOST: ${SMTP_HOST:-smtp.qq.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SSL: ${SMTP_SSL:-true}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-高考志愿填报助手}
+      CODE_TTL_SECONDS: ${CODE_TTL_SECONDS:-600}
+      CODE_RESEND_INTERVAL: ${CODE_RESEND_INTERVAL:-60}
+      # CORS
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+
+  # ---- Nginx + 前端静态文件 ----
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # 构建时注入 API 地址（如需静态配置）
+        VITE_API_BASE: ${VITE_API_BASE:-/api/v1}
+        # 数据源：api = 走后端 LLM，mock = 前端内置假数据
+        VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-api}
+    container_name: gaokao-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  mysql_data:
+    driver: local

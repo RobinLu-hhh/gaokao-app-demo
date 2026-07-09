@@ -122,7 +122,7 @@ async def query_for_user(
 
 
 def _probability_for_tier(tier: str) -> float:
-    return {"reach": 0.25, "match": 0.65, "safety": 0.88, "floor": 0.97}[tier]
+    return {"reach": 25, "match": 65, "safety": 88, "floor": 97}[tier]
 
 
 def _confidence_for_tier(tier: str) -> str:

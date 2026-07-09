@@ -7,3 +7,15 @@ pydantic==2.10.4
 sqlalchemy[asyncio]==2.0.36
 aiomysql==0.2.0
 cryptography>=43.0.0   # MySQL 8 默认 caching_sha2_password 需要
+
+# === 阶段3: LLM 推荐（DeepSeek）===
+httpx==0.28.1
+python-dotenv==1.0.1
+
+# === 阶段4: 用户体系（JWT + 邮箱验证码）===
+PyJWT==2.10.1
+bcrypt==4.2.1
+email-validator==2.2.0
+
+# === 日志 ===
+loguru==0.7.3

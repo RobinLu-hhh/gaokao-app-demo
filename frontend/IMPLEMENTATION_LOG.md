@@ -78,7 +78,7 @@ const estimated = specialRank * Math.pow(ratio, 2.8)
 // 北京 733 分: 15000 * (17/237)^2.8 ≈ 9 名
 ```
 
-指数 2.8 是拿真实一分一段表（seed_playground.py 里北京物理 620→9500 / 700→400 / 720→100）的拟合值，落在正态右尾 2.5-3.5 区间中位。
+指数 2.8 是根据一分一段表锚点（北京物理 620→9500 / 700→400 / 720→100）拟合出来的值，落在正态右尾 2.5-3.5 区间中位。
 
 同时补两个新分段：
 - 满分 750 直接锁 rank=1（避免公式在 ratio=0 处输出 0）
@@ -143,7 +143,7 @@ const estimated = specialRank * Math.pow(ratio, 2.8)
 - 未选 primary 时显示灰色提示「选完主选科后自动显示位次」
 - 已选 primary 但 `form.rank` 还没算出来（<10ms 的边缘窗口）时显示「正在估算…」
 
-### v0.4 backend 侧（[backend/CHANGELOG 见 backend/ETL_LOG.md](../backend/ETL_LOG.md)）
+### v0.4 backend 侧
 
 后端推荐算法从「静态取前 20 条」改为「按用户 rank 动态分档」：
 - 400 分 rank≈40000 → reach = 中南/厦大/川大（rank ~4000-6000）
@@ -335,7 +335,7 @@ body.weights.career       Input should be less than or equal to 1     (input: 3.
 cd backend
 source .venv/bin/activate
 DATA_SOURCE=mysql python -m scripts.init_db --drop
-DATA_SOURCE=mysql python -m scripts.seed_playground
+DATA_SOURCE=mysql python -m scripts.seed
 DATA_SOURCE=mysql python main.py
 
 # 前端

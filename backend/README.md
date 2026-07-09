@@ -271,7 +271,6 @@ aiomysql 的 GC 时序问题，不影响功能。已在 `init_db.py`/`seed.py` �
 - ⏳ **阶段 3**（待触发）：
   - **Redis 缓存**：`/provinces` 全量缓存、`/rank/lookup` 按 key 缓存
   - **限流**：网关级 + 用户级（应对出分日洪峰）
-  - **完整 ETL**：从 `高考志愿填报数据库/*.md` 抽取到 MySQL（现在只有种子数据）
   - **AI 辅导接口**：SSE 流式响应 + 提示词缓存
   - **可观测**：Prometheus + 结构化日志
 

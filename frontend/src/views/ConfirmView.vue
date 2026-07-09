@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import { useFormStore } from '@/stores/form'
+import { useAuthStore } from '@/stores/auth'
 import { findCombination } from '@/config'
 
 const router = useRouter()
 const form = useFormStore()
-const loading = ref(false)
+const auth = useAuthStore()
 
 const combination = computed(() => findCombination(form.primarySubject, form.secondarySubjects))
 
@@ -58,11 +59,11 @@ function goEdit(step: number) {
 }
 
 function submit() {
-  loading.value = true
-  setTimeout(() => {
-    loading.value = false
-    router.push('/results')
-  }, 900)
+  if (auth.isLoggedIn) {
+    // 已登录：静默把本次填报同步到服务端；不阻塞跳转
+    void form.syncToServer()
+  }
+  router.push('/results')
 }
 
 function back() { router.push('/step/7') }
@@ -84,9 +85,8 @@ function back() { router.push('/step/7') }
 
     <div class="page-footer">
       <button class="btn ghost" @click="back">← 返回</button>
-      <button class="btn primary" :disabled="loading" @click="submit">
-        <span v-if="loading" class="spinner" />
-        <span v-else>✨ 生成我的志愿推荐</span>
+      <button class="btn primary" @click="submit">
+        ✨ 生成我的志愿推荐
       </button>
     </div>
   </div>

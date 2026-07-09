@@ -1,5 +1,19 @@
 import { defineStore } from 'pinia'
-import type { FormState, PrimarySubject, SecondarySubject, RegionSelection, Weights } from '@/types'
+import type {
+  ConfidenceLevel,
+  FormState,
+  PrimarySubject,
+  RankLookupResult,
+  RegionSelection,
+  SecondarySubject,
+  Weights,
+} from '@/types'
+import {
+  formStateToPayload,
+  getProfile,
+  isEmptyProfile,
+  putProfile,
+} from '@/services/profile.service'
 
 const initialState = (): FormState => ({
   province: '',
@@ -74,6 +88,47 @@ export const useFormStore = defineStore('form', {
     },
     reset() {
       Object.assign(this, initialState())
+    },
+
+    /** 登录后从后端拉档案覆盖当前状态；空档案不覆盖，保留本地已填内容。 */
+    async hydrateFromServer(): Promise<boolean> {
+      try {
+        const payload = await getProfile()
+        if (isEmptyProfile(payload)) return false
+        this.province = payload.province
+        this.provinceCode = payload.provinceCode
+        this.score = payload.score
+        this.rank = payload.rank
+        this.rankConfidence = (payload.rankConfidence || null) as ConfidenceLevel | null
+        this.rankSource = (payload.rankSource || null) as RankLookupResult['source'] | null
+        this.primarySubject = (payload.primarySubject || '') as PrimarySubject
+        this.secondarySubjects = [...payload.secondarySubjects] as SecondarySubject[]
+        this.schoolTypes = [...payload.schoolTypes]
+        this.regions = payload.regions.map((r) => ({ ...r }))
+        this.excludedRegions = [...payload.excludedRegions]
+        this.majors = [...payload.majors]
+        this.excludedMajors = [...payload.excludedMajors]
+        if (payload.weights && Object.keys(payload.weights).length > 0) {
+          this.weights = {
+            prestige: payload.weights.prestige ?? 3.3,
+            location: payload.weights.location ?? 3.3,
+            career: payload.weights.career ?? 3.4,
+          }
+        }
+        return true
+      } catch {
+        return false
+      }
+    },
+
+    /** 把当前 formState 推到后端。忽略网络错误，不阻塞用户流程。 */
+    async syncToServer(): Promise<void> {
+      try {
+        await putProfile(formStateToPayload(this.$state))
+        this.lastSavedAt = new Date().toISOString()
+      } catch {
+        /* 静默失败：本地 persist 依然保留数据 */
+      }
     },
   },
 

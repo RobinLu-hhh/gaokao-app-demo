@@ -18,7 +18,7 @@ function next() {
   form.setStep(2)
   router.push('/step/2')
 }
-function back() { router.push('/') }
+function back() { router.push('/home') }
 </script>
 
 <template>
