@@ -1,0 +1,16 @@
+{
+  "$schema": "一分一段表锚点（分数-位次映射）。后端就绪后由 GET /api/anchors?year=YYYY 返回。当前为 2024 年 5 省数据。",
+  "year": 2024,
+  "anchors": [
+    { "province": "广东", "scienceOrPrimary": "physics", "specialLine": 539, "specialRank":  87000, "undergradLine": 442, "undergradRank": 250000, "totalCandidates":  760000 },
+    { "province": "广东", "scienceOrPrimary": "history", "specialLine": 528, "specialRank":  25000, "undergradLine": 428, "undergradRank":  95000, "totalCandidates":  760000 },
+    { "province": "河北", "scienceOrPrimary": "physics", "specialLine": 513, "specialRank":  92000, "undergradLine": 439, "undergradRank": 230000, "totalCandidates":  860000 },
+    { "province": "河北", "scienceOrPrimary": "history", "specialLine": 519, "specialRank":  24000, "undergradLine": 449, "undergradRank":  88000, "totalCandidates":  860000 },
+    { "province": "河南", "scienceOrPrimary": "science", "specialLine": 511, "specialRank": 130000, "undergradLine": 396, "undergradRank": 365000, "totalCandidates": 1300000 },
+    { "province": "河南", "scienceOrPrimary": "arts",    "specialLine": 521, "specialRank":  33000, "undergradLine": 428, "undergradRank": 110000, "totalCandidates": 1300000 },
+    { "province": "四川", "scienceOrPrimary": "science", "specialLine": 539, "specialRank":  91000, "undergradLine": 459, "undergradRank": 255000, "totalCandidates":  800000 },
+    { "province": "四川", "scienceOrPrimary": "arts",    "specialLine": 529, "specialRank":  20000, "undergradLine": 457, "undergradRank":  65000, "totalCandidates":  800000 },
+    { "province": "安徽", "scienceOrPrimary": "physics", "specialLine": 514, "specialRank": 105000, "undergradLine": 465, "undergradRank": 258000, "totalCandidates":  670000 },
+    { "province": "安徽", "scienceOrPrimary": "history", "specialLine": 521, "specialRank":  27000, "undergradLine": 462, "undergradRank":  92000, "totalCandidates":  670000 }
+  ]
+}

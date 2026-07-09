@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>后悔档案馆 - 高考志愿填报</title>
+<style>
+/* ========== Design Tokens ========== */
+:root {
+  --sunrise-50: #FFF7ED;
+  --sunrise-100: #FFEDD5;
+  --sunrise-200: #FED7AA;
+  --sunrise-300: #FDBA74;
+  --sunrise-400: #FB923C;
+  --sunrise-500: #F97316;
+  --sunrise-600: #EA580C;
+  --sunrise-700: #C2410C;
+  
+  --sky-50: #F0F9FF;
+  --sky-100: #E0F2FE;
+  --sky-200: #BAE6FD;
+  --sky-300: #7DD3FC;
+  --sky-400: #38BDF8;
+  --sky-500: #0EA5E9;
+  --sky-600: #0284C7;
+  
+  --gold-50: #FFFBEB;
+  --gold-100: #FEF3C7;
+  --gold-200: #FDE68A;
+  --gold-300: #FCD34D;
+  --gold-400: #FBBF24;
+  --gold-500: #F59E0B;
+  
+  --warm-50: #FFFBEB;
+  --warm-100: #FEF9C3;
+  --warm-200: #FEF08A;
+  
+  --slate-50: #F8FAFC;
+  --slate-100: #F1F5F9;
+  --slate-200: #E2E8F0;
+  --slate-300: #CBD5E1;
+  --slate-400: #94A3B8;
+  --slate-500: #64748B;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1E293B;
+  --slate-900: #0F172A;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.06);
+  --shadow-xl: 0 20px 48px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.08);
+  
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ========== Reset ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+  background: #0F172A;
+  display: flex; justify-content: center; align-items: center;
+  min-height: 100vh; padding: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ========== Phone Frame ========== */
+.phone-frame {
+  width: 390px; height: 844px;
+  background: var(--warm-50);
+  border-radius: 44px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 0 0 3px #1E293B, 0 0 0 6px #334155, var(--shadow-xl);
+}
+
+/* Status Bar */
+.status-bar {
+  height: 54px; padding: 14px 28px 0;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 600; color: var(--slate-900);
+  position: absolute; top: 0; left: 0; right: 0; z-index: 100;
+}
+.status-bar .time { letter-spacing: 0.5px; }
+.status-bar .icons { display: flex; gap: 6px; align-items: center; }
+.status-bar .icons svg { width: 16px; height: 16px; }
+
+/* Safe area bottom */
+.safe-bottom { height: 34px; flex-shrink: 0; }
+
+/* ========== Screen Container ========== */
+.screen-container {
+  height: 100%; display: flex; flex-direction: column;
+  position: relative;
+}
+
+/* ========== Page System ========== */
+.page {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateX(40px);
+  pointer-events: none;
+  transition: opacity 0.45s var(--ease-out-expo), transform 0.45s var(--ease-out-expo);
+  overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.page.active {
+  opacity: 1; transform: translateX(0);
+  pointer-events: auto;
+}
+.page.exit-left {
+  opacity: 0; transform: translateX(-40px);
+}
+
+.page-header {
+  padding: 62px 24px 12px;
+  flex-shrink: 0;
+}
+.page-header .step-indicator {
+  font-size: 13px; font-weight: 600; color: var(--sunrise-500);
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.page-header h2 {
+  font-size: 26px; font-weight: 700; color: var(--slate-900);
+  margin-top: 6px; letter-spacing: -0.3px;
+}
+.page-header .subtitle {
+  font-size: 14px; color: var(--slate-500); margin-top: 6px; line-height: 1.5;
+}
+.page-body { flex: 1; padding: 0 24px; overflow-y: auto; }
+.page-footer {
+  padding: 16px 24px 20px; flex-shrink: 0;
+  display: flex; gap: 12px;
+}
+
+/* ========== Buttons ========== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 14px 28px; border-radius: var(--radius-full);
+  font-size: 16px; font-weight: 600; border: none; cursor: pointer;
+  transition: all 0.25s var(--ease-out-expo);
+  white-space: nowrap; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: scale(0.96); }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--sunrise-500), var(--sunrise-600));
+  color: white; flex: 1;
+  box-shadow: 0 4px 16px rgba(249,115,22,0.35);
+}
+.btn-primary:hover { box-shadow: 0 6px 24px rgba(249,115,22,0.45); }
+
+.btn-secondary {
+  background: white; color: var(--slate-700);
+  border: 1.5px solid var(--slate-200); flex: 1;
+}
+.btn-secondary:hover { border-color: var(--slate-300); background: var(--slate-50); }
+
+.btn-ghost {
+  background: transparent; color: var(--slate-500);
+  padding: 14px 20px; font-size: 15px;
+}
+.btn-ghost:hover { color: var(--slate-700); }
+
+.btn-large {
+  padding: 18px 36px; font-size: 18px; width: 100%;
+  border-radius: var(--radius-lg);
+}
+
+/* ========== Splash Page ========== */
+.splash {
+  background: linear-gradient(180deg, #FFF7ED 0%, #FFEDD5 40%, #FED7AA 100%);
+  justify-content: center; align-items: center; text-align: center;
+  transition: opacity 0.5s ease-out;
+}
+.splash .brand-icon {
+  width: 100px; height: 100px; border-radius: 28px;
+  background: linear-gradient(135deg, var(--sunrise-400), var(--sunrise-600));
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 16px 40px rgba(249,115,22,0.35);
+  margin-bottom: 24px;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.splash .brand-icon svg { width: 48px; height: 48px; }
+.splash h1 {
+  font-size: 32px; font-weight: 800; color: var(--slate-900);
+  letter-spacing: -0.5px; margin-bottom: 8px;
+}
+.splash .tagline {
+  font-size: 15px; color: var(--slate-500); line-height: 1.5;
+  max-width: 260px; margin: 0 auto 40px;
+}
+.splash .btn-start {
+  width: 200px; padding: 18px 0;
+  background: linear-gradient(135deg, var(--sunrise-500), var(--sunrise-600));
+  color: white; border-radius: var(--radius-full);
+  font-size: 18px; font-weight: 700; border: none; cursor: pointer;
+  box-shadow: 0 8px 28px rgba(249,115,22,0.4);
+  transition: all 0.3s var(--ease-out-expo);
+}
+.splash .btn-start:active { transform: scale(0.95); }
+.splash .trust-badges {
+  margin-top: 36px; display: flex; flex-direction: column;
+  align-items: center; gap: 6px;
+}
+.splash .trust-badges span {
+  font-size: 12px; color: var(--slate-400);
+  display: flex; align-items: center; gap: 6px;
+}
+.splash .trust-badges span::before {
+  content: ''; display: inline-block; width: 4px; height: 4px;
+  border-radius: 50%; background: var(--sunrise-400);
+}
+
+/* ========== Progress Bar ========== */
+.progress-wrap {
+  padding: 0 24px 16px; flex-shrink: 0;
+}
+.progress-bar {
+  height: 4px; background: var(--slate-200); border-radius: 2px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; background: linear-gradient(90deg, var(--sunrise-400), var(--sunrise-500));
+  border-radius: 2px; transition: width 0.5s var(--ease-out-expo);
+}
+
+/* ========== Select Cards ========== */
+.select-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.select-card {
+  padding: 12px 20px; border-radius: var(--radius-full);
+  background: white; border: 1.5px solid var(--slate-200);
+  font-size: 15px; font-weight: 500; color: var(--slate-700); cursor: pointer;
+  transition: all 0.2s var(--ease-out-expo); user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.select-card:active { transform: scale(0.96); }
+.select-card.selected {
+  background: linear-gradient(135deg, #FFF7ED, #FFEDD5);
+  border-color: var(--sunrise-400); color: var(--sunrise-700);
+  font-weight: 600; box-shadow: 0 2px 8px rgba(249,115,22,0.15);
+}
+
+/* ========== Chip Select ========== */
+.chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  padding: 10px 18px; border-radius: var(--radius-full);
+  background: white; border: 1.5px solid var(--slate-200);
+  font-size: 14px; font-weight: 500; color: var(--slate-600); cursor: pointer;
+  transition: all 0.2s var(--ease-out-expo); user-select: none;
+}
+.chip:active { transform: scale(0.95); }
+.chip.selected {
+  background: var(--sky-50); border-color: var(--sky-400);
+  color: var(--sky-700); font-weight: 600;
+  box-shadow: 0 2px 8px rgba(14,165,233,0.12);
+}
+
+/* ========== Score Input ========== */
+.score-input-section {
+  background: white; border-radius: var(--radius-lg);
+  padding: 24px; box-shadow: var(--shadow-md);
+  margin-bottom: 20px;
+}
+.score-input-section label {
+  font-size: 14px; font-weight: 600; color: var(--slate-500);
+  display: block; margin-bottom: 12px;
+}
+.score-input-wrap {
+  display: flex; align-items: center; gap: 12px;
+}
+.score-input-wrap input {
+  flex: 1; font-size: 40px; font-weight: 700; color: var(--slate-900);
+  border: none; border-bottom: 3px solid var(--slate-200); padding: 8px 4px;
+  outline: none; background: transparent; text-align: center;
+  letter-spacing: 2px; transition: border-color 0.2s;
+}
+.score-input-wrap input:focus { border-color: var(--sunrise-400); }
+.score-input-wrap .unit {
+  font-size: 20px; font-weight: 600; color: var(--slate-400);
+}
+.score-preset {
+  display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;
+}
+.score-preset .quick-score {
+  padding: 6px 14px; border-radius: var(--radius-full);
+  background: var(--slate-100); border: none; font-size: 13px;
+  font-weight: 500; color: var(--slate-600); cursor: pointer;
+  transition: all 0.2s;
+}
+.score-preset .quick-score:active { background: var(--sunrise-100); color: var(--sunrise-600); }
+
+/* ========== Triangle Weight Picker ========== */
+.triangle-section {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 0 8px;
+}
+.triangle-wrap {
+  position: relative; width: 280px; height: 310px;
+  margin: 0 auto;
+}
+.triangle-wrap canvas {
+  display: block; width: 280px; height: 310px;
+  touch-action: none;
+}
+.weight-bars {
+  display: flex; flex-direction: column; gap: 14px;
+  width: 100%; max-width: 300px; margin-top: 20px; margin-bottom: 28px;
+}
+.weight-bar-item {
+  display: flex; align-items: center; gap: 12px;
+}
+.weight-bar-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.weight-bar-icon.prestige { background: #FEF3C7; }
+.weight-bar-icon.location { background: #E0F2FE; }
+.weight-bar-icon.career { background: #FCE7F3; }
+.weight-bar-body { flex: 1; }
+.weight-bar-header {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 4px;
+}
+.weight-bar-name { font-size: 13px; font-weight: 600; color: var(--slate-700); }
+.weight-bar-val { font-size: 16px; font-weight: 700; }
+.weight-bar-val.prestige { color: #D97706; }
+.weight-bar-val.location { color: #0284C7; }
+.weight-bar-val.career { color: #DB2777; }
+.weight-bar-track {
+  height: 6px; border-radius: 3px; background: var(--slate-100);
+  overflow: hidden;
+}
+.weight-bar-fill {
+  height: 100%; border-radius: 3px;
+  transition: width 0.25s var(--ease-out-expo);
+}
+.weight-bar-fill.prestige { background: linear-gradient(90deg, #FCD34D, #F59E0B); }
+.weight-bar-fill.location { background: linear-gradient(90deg, #7DD3FC, #0EA5E9); }
+.weight-bar-fill.career { background: linear-gradient(90deg, #F9A8D4, #EC4899); }
+
+.triangle-hint {
+  text-align: center; font-size: 12px; color: var(--slate-400);
+  margin-top: 8px;
+}
+.triangle-side-labels {
+  display: flex; justify-content: space-between;
+  width: 100%; max-width: 300px; margin-top: 12px;
+  font-size: 12px; color: var(--slate-400);
+}
+
+/* ========== Priority Order ========== */
+.priority-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.priority-item {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+  background: white; border-radius: var(--radius-md);
+  border: 1.5px solid var(--slate-200); cursor: grab;
+  transition: all 0.2s var(--ease-out-expo);
+}
+.priority-item .rank {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--sunrise-100); color: var(--sunrise-600);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; flex-shrink: 0;
+}
+.priority-item .item-name { flex: 1; font-weight: 600; color: var(--slate-700); font-size: 15px; }
+.priority-item .grip { color: var(--slate-300); font-size: 18px; }
+.priority-item.dragging {
+  opacity: 0.8; box-shadow: var(--shadow-lg);
+  border-color: var(--sunrise-300);
+}
+
+/* ========== Confirmation Summary ========== */
+.summary-card {
+  background: white; border-radius: var(--radius-lg);
+  padding: 24px; box-shadow: var(--shadow-md); margin-bottom: 16px;
+}
+.summary-card h3 {
+  font-size: 16px; font-weight: 700; color: var(--slate-900);
+  margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+.summary-row {
+  display: flex; justify-content: space-between; padding: 10px 0;
+  border-bottom: 1px solid var(--slate-100);
+  font-size: 14px;
+}
+.summary-row:last-child { border: none; }
+.summary-row .key { color: var(--slate-500); }
+.summary-row .value { color: var(--slate-800); font-weight: 600; }
+
+/* ========== Results Page ========== */
+.results-header {
+  background: linear-gradient(135deg, var(--sunrise-400), var(--sunrise-600));
+  color: white; padding: 70px 24px 28px; flex-shrink: 0;
+}
+.results-header h2 { font-size: 22px; font-weight: 700; }
+.results-header .results-meta {
+  display: flex; gap: 16px; margin-top: 12px;
+  font-size: 13px; opacity: 0.9;
+}
+.results-header .highlight-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,0.2); padding: 6px 14px;
+  border-radius: var(--radius-full); font-weight: 600; font-size: 13px;
+}
+.result-card {
+  background: white; border-radius: var(--radius-lg);
+  padding: 20px; margin: 12px 0; box-shadow: var(--shadow-sm);
+  border-left: 4px solid transparent;
+  transition: all 0.2s var(--ease-out-expo);
+  cursor: pointer;
+}
+.result-card:active { transform: scale(0.98); }
+.result-card.match-high { border-left-color: #10B981; }
+.result-card.match-medium { border-left-color: var(--sunrise-400); }
+.result-card.match-reach { border-left-color: var(--sky-400); }
+.result-card .rank-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--sunrise-100); color: var(--sunrise-600);
+  font-size: 14px; font-weight: 700;
+}
+.result-card .result-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.result-card .uni-name { font-size: 17px; font-weight: 700; color: var(--slate-900); flex: 1; }
+.result-card .match-tag {
+  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-full);
+}
+.match-tag.high { background: #D1FAE5; color: #059669; }
+.match-tag.medium { background: #FFF7ED; color: var(--sunrise-600); }
+.match-tag.reach { background: var(--sky-50); color: var(--sky-600); }
+.result-detail-row {
+  display: flex; gap: 16px; font-size: 13px; color: var(--slate-500);
+}
+.result-detail-row span { font-weight: 600; color: var(--slate-700); }
+
+.score-info-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px; background: white; border-bottom: 1px solid var(--slate-100);
+  flex-shrink: 0;
+}
+.score-info-bar .score-display { font-weight: 700; font-size: 15px; color: var(--slate-800); }
+.score-info-bar .edit-btn {
+  font-size: 13px; color: var(--sunrise-500); font-weight: 600;
+  background: none; border: none; cursor: pointer;
+}
+
+/* ========== Loading Screen ========== */
+.loading-overlay {
+  position: absolute; inset: 0; background: rgba(255,255,255,0.95);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 200; transition: opacity 0.3s; pointer-events: none; opacity: 0;
+}
+.loading-overlay.active { opacity: 1; pointer-events: auto; }
+.loading-spinner {
+  width: 48px; height: 48px; border: 4px solid var(--slate-100);
+  border-top-color: var(--sunrise-500); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { margin-top: 16px; color: var(--slate-500); font-size: 15px; }
+
+/* ========== Toast ========== */
+.toast {
+  position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%);
+  background: var(--slate-800); color: white; padding: 12px 24px;
+  border-radius: var(--radius-full); font-size: 14px; font-weight: 600;
+  opacity: 0; transition: opacity 0.3s; z-index: 300; pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* ========== Animations ========== */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; } to { opacity: 1; }
+}
+.anim-slide-up { animation: slideUp 0.5s var(--ease-out-expo) both; }
+.anim-delay-1 { animation-delay: 0.1s; }
+.anim-delay-2 { animation-delay: 0.2s; }
+.anim-delay-3 { animation-delay: 0.3s; }
+
+/* ========== Scrollbar ========== */
+.page::-webkit-scrollbar { display: none; }
+
+/* ========== Highlight annotation ========== */
+.insight-box {
+  background: linear-gradient(135deg, var(--gold-50), var(--gold-100));
+  border: 1.5px solid var(--gold-200); border-radius: var(--radius-md);
+  padding: 16px; margin-bottom: 16px;
+}
+.insight-box .insight-title {
+  font-size: 14px; font-weight: 700; color: var(--slate-700);
+  display: flex; align-items: center; gap: 6px;
+}
+.insight-box .insight-text { font-size: 13px; color: var(--slate-500); margin-top: 4px; }
+
+/* Section title */
+.section-title {
+  font-size: 16px; font-weight: 700; color: var(--slate-800);
+  margin-bottom: 12px; margin-top: 8px;
+}
+
+/* ========== Cascading Province Picker ========== */
+.region-selected-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px;
+  margin-bottom: 16px; align-items: center;
+}
+.region-selected-bar .empty-hint {
+  font-size: 13px; color: var(--slate-400);
+}
+.region-selected-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 12px; border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #FFF7ED, #FFEDD5);
+  border: 1px solid var(--sunrise-300);
+  font-size: 13px; font-weight: 600; color: var(--sunrise-700);
+  animation: slideUp 0.25s var(--ease-out-expo) both;
+}
+.region-selected-tag .remove-tag {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--sunrise-200); color: var(--sunrise-600);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; cursor: pointer; border: none; line-height: 1;
+  transition: all 0.15s;
+}
+.region-selected-tag .remove-tag:active {
+  background: var(--sunrise-400); color: white;
+}
+
+.province-list { display: flex; flex-direction: column; gap: 6px; }
+.province-item {
+  background: white; border-radius: var(--radius-md);
+  border: 1.5px solid var(--slate-200);
+  overflow: hidden; transition: border-color 0.25s, box-shadow 0.25s;
+}
+.province-item.expanded {
+  border-color: var(--sunrise-300);
+  box-shadow: 0 2px 12px rgba(249,115,22,0.08);
+}
+.province-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 16px; cursor: pointer;
+  user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+.province-header:active { background: var(--warm-50); }
+.province-check {
+  width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+  border: 2px solid var(--slate-300); display: flex;
+  align-items: center; justify-content: center;
+  transition: all 0.2s var(--ease-out-expo);
+}
+.province-check.checked {
+  background: var(--sunrise-500); border-color: var(--sunrise-500);
+}
+.province-check.checked::after {
+  content: ''; width: 5px; height: 9px;
+  border: solid white; border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translateY(-1px);
+}
+.province-check.partial {
+  background: var(--sunrise-100); border-color: var(--sunrise-400);
+}
+.province-check.partial::after {
+  content: ''; width: 8px; height: 2px;
+  background: var(--sunrise-400); border-radius: 1px;
+}
+.province-name {
+  flex: 1; font-size: 15px; font-weight: 600; color: var(--slate-800);
+}
+.province-count {
+  font-size: 12px; color: var(--slate-400); font-weight: 500;
+}
+.province-arrow {
+  width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+  transition: transform 0.3s var(--ease-out-expo); color: var(--slate-400);
+}
+.province-item.expanded .province-arrow { transform: rotate(180deg); }
+.province-cities {
+  max-height: 0; overflow: hidden;
+  transition: max-height 0.35s var(--ease-out-expo);
+}
+.province-item.expanded .province-cities { max-height: 300px; }
+.province-cities-inner {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 0 16px 14px 48px;
+}
+.city-chip {
+  padding: 7px 14px; border-radius: var(--radius-full);
+  background: var(--slate-50); border: 1.5px solid var(--slate-200);
+  font-size: 13px; font-weight: 500; color: var(--slate-600); cursor: pointer;
+  transition: all 0.2s; user-select: none;
+}
+.city-chip:active { transform: scale(0.95); }
+.city-chip.selected {
+  background: var(--sky-50); border-color: var(--sky-400);
+  color: var(--sky-700); font-weight: 600;
+  box-shadow: 0 2px 8px rgba(14,165,233,0.1);
+}
+</style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <div class="screen-container" id="app">
+
+    <!-- ===== SPLASH PAGE ===== -->
+    <div class="page splash active" id="page-splash">
+      <div class="brand-icon">
+        <svg viewBox="0 0 48 48" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M24 4 L30 14 L42 16 L32 24 L35 36 L24 30 L13 36 L16 24 L6 16 L18 14 Z"/>
+        </svg>
+      </div>
+      <h1>后悔档案馆</h1>
+      <p class="tagline">你不知道自己想学什么。<br>但这里，有人知道他们<strong>后悔没学什么</strong>。</p>
+      <button class="btn-start" onclick="startJourney()">开始探索</button>
+      <div class="trust-badges">
+        <span>10,000+ 真实后悔故事</span>
+        <span>300+ 高校专业数据</span>
+        <span>AI 驱动个性化匹配</span>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 1: 省份选择 ===== -->
+    <div class="page" id="page-province">
+      <div class="page-header anim-slide-up">
+        <span class="step-indicator">第 1 步 · 共 7 步</span>
+        <h2>你在哪个省份？</h2>
+        <p class="subtitle">高考省份决定了录取规则和分数线体系</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="page-body anim-slide-up anim-delay-1">
+        <div class="select-grid" id="province-grid"></div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('splash')">← 返回</button>
+        <button class="btn btn-primary" id="btn-province" disabled onclick="goTo('score')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 2: 分数输入 ===== -->
+    <div class="page" id="page-score">
+      <div class="page-header">
+        <span class="step-indicator">第 2 步 · 共 7 步</span>
+        <h2>你的分数是？</h2>
+        <p class="subtitle">输入估分或已知成绩，我们会做合理推算</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:14%"></div></div>
+      </div>
+      <div class="page-body">
+        <div class="score-input-section anim-slide-up">
+          <label>请输入高考总分</label>
+          <div class="score-input-wrap">
+            <input type="number" id="score-input" placeholder="0" maxlength="3" oninput="updateScore(this.value)">
+            <span class="unit">分</span>
+          </div>
+          <div class="score-preset">
+            <button class="quick-score" onclick="setScore(580)">580</button>
+            <button class="quick-score" onclick="setScore(610)">610</button>
+            <button class="quick-score" onclick="setScore(640)">640</button>
+            <button class="quick-score" onclick="setScore(670)">670</button>
+            <button class="quick-score" onclick="setScore(700)">700</button>
+          </div>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('province')">← 上一步</button>
+        <button class="btn btn-primary" id="btn-score" disabled onclick="goTo('subjects')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 3: 选科 ===== -->
+    <div class="page" id="page-subjects">
+      <div class="page-header">
+        <span class="step-indicator">第 3 步 · 共 7 步</span>
+        <h2>你选了哪些科目？</h2>
+        <p class="subtitle">新高考选科决定可报考的专业范围</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:28%"></div></div>
+      </div>
+      <div class="page-body" style="display:flex; flex-direction:column; justify-content:center;">
+        <div class="anim-slide-up">
+          <div class="section-title">首选科目</div>
+          <div class="select-grid" id="subject-primary" style="margin-bottom:24px;">
+            <div class="select-card" onclick="selectSubject(this, 'primary')">物理</div>
+            <div class="select-card" onclick="selectSubject(this, 'primary')">历史</div>
+          </div>
+          <div class="section-title">再选科目（选2门）</div>
+          <div class="select-grid" id="subject-secondary">
+            <div class="select-card" onclick="selectSubject(this, 'secondary')">化学</div>
+            <div class="select-card" onclick="selectSubject(this, 'secondary')">生物</div>
+            <div class="select-card" onclick="selectSubject(this, 'secondary')">政治</div>
+            <div class="select-card" onclick="selectSubject(this, 'secondary')">地理</div>
+          </div>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('score')">← 上一步</button>
+        <button class="btn btn-primary" id="btn-subjects" disabled onclick="goTo('school-type')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 4: 院校偏好 ===== -->
+    <div class="page" id="page-school-type">
+      <div class="page-header">
+        <span class="step-indicator">第 4 步 · 共 7 步</span>
+        <h2>院校类型偏好</h2>
+        <p class="subtitle">你更看重学校的哪些特质？可多选</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:42%"></div></div>
+      </div>
+      <div class="page-body">
+        <div class="anim-slide-up">
+          <div class="chip-grid" id="school-chips">
+            <div class="chip" onclick="toggleChip(this)">985 高校</div>
+            <div class="chip" onclick="toggleChip(this)">211 高校</div>
+            <div class="chip" onclick="toggleChip(this)">双一流</div>
+            <div class="chip" onclick="toggleChip(this)">普通一本</div>
+            <div class="chip" onclick="toggleChip(this)">综合类大学</div>
+            <div class="chip" onclick="toggleChip(this)">理工类大学</div>
+            <div class="chip" onclick="toggleChip(this)">财经类大学</div>
+            <div class="chip" onclick="toggleChip(this)">师范类大学</div>
+          </div>
+        </div>
+        <div class="insight-box anim-slide-up anim-delay-1" style="margin-top:20px;">
+          <div class="insight-title">💡 提示</div>
+          <div class="insight-text">不确定的话可以先不选，系统会根据分数自动匹配合适的院校层次。</div>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('subjects')">← 上一步</button>
+        <button class="btn btn-primary" id="btn-school" onclick="goTo('region')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 5: 地域偏好 ===== -->
+    <div class="page" id="page-region">
+      <div class="page-header">
+        <span class="step-indicator">第 5 步 · 共 7 步</span>
+        <h2>想去哪里上学？</h2>
+        <p class="subtitle">选省份可直接覆盖全省，也可展开选择具体城市</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:57%"></div></div>
+      </div>
+      <div class="page-body">
+        <div class="anim-slide-up">
+          <div class="section-title">热门城市（快捷选择）</div>
+          <div class="chip-grid" id="region-hot">
+            <div class="chip" onclick="toggleHotCity(this)">北京</div>
+            <div class="chip" onclick="toggleHotCity(this)">上海</div>
+            <div class="chip" onclick="toggleHotCity(this)">广州</div>
+            <div class="chip" onclick="toggleHotCity(this)">深圳</div>
+            <div class="chip" onclick="toggleHotCity(this)">杭州</div>
+            <div class="chip" onclick="toggleHotCity(this)">南京</div>
+            <div class="chip" onclick="toggleHotCity(this)">武汉</div>
+            <div class="chip" onclick="toggleHotCity(this)">成都</div>
+            <div class="chip" onclick="toggleHotCity(this)">西安</div>
+          </div>
+        </div>
+
+        <div class="anim-slide-up anim-delay-1" style="margin-top:24px;">
+          <div class="section-title">按省份选择（点击展开城市）</div>
+          <div class="region-selected-bar" id="region-selected-bar">
+            <span class="empty-hint">暂未选择</span>
+          </div>
+          <div class="province-list" id="province-list">
+            <!-- Filled by JS -->
+          </div>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('school-type')">← 上一步</button>
+        <button class="btn btn-primary" id="btn-region" onclick="goTo('majors')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 6: 专业偏好 ===== -->
+    <div class="page" id="page-majors">
+      <div class="page-header">
+        <span class="step-indicator">第 6 步 · 共 7 步</span>
+        <h2>想学什么专业？</h2>
+        <p class="subtitle">不知道的话，试试下面的兴趣方向，可多选</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:71%"></div></div>
+      </div>
+      <div class="page-body">
+        <div class="anim-slide-up">
+          <div class="chip-grid" id="major-chips">
+            <div class="chip" onclick="toggleChip(this)">计算机 / AI</div>
+            <div class="chip" onclick="toggleChip(this)">电子信息</div>
+            <div class="chip" onclick="toggleChip(this)">临床医学</div>
+            <div class="chip" onclick="toggleChip(this)">金融经济</div>
+            <div class="chip" onclick="toggleChip(this)">法律</div>
+            <div class="chip" onclick="toggleChip(this)">新闻传播</div>
+            <div class="chip" onclick="toggleChip(this)">数学 / 统计</div>
+            <div class="chip" onclick="toggleChip(this)">建筑 / 土木</div>
+            <div class="chip" onclick="toggleChip(this)">机械 / 自动化</div>
+            <div class="chip" onclick="toggleChip(this)">生物 / 化学</div>
+            <div class="chip" onclick="toggleChip(this)">外语 / 文学</div>
+            <div class="chip" onclick="toggleChip(this)">心理学</div>
+            <div class="chip" onclick="toggleChip(this)">艺术设计</div>
+            <div class="chip" onclick="toggleChip(this)">教育学</div>
+            <div class="chip" onclick="toggleChip(this)">管理学</div>
+            <div class="chip" onclick="toggleChip(this)">先不确定</div>
+          </div>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('region')">← 上一步</button>
+        <button class="btn btn-primary" id="btn-majors" onclick="goTo('weights')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 7: 权重调节 ===== -->
+    <div class="page" id="page-weights">
+      <div class="page-header">
+        <span class="step-indicator">第 7 步 · 共 7 步</span>
+        <h2>你更看重什么？</h2>
+        <p class="subtitle">拖动三角形中的圆点，找到你的平衡</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:85%"></div></div>
+      </div>
+      <div class="page-body">
+        <div class="triangle-section anim-slide-up">
+          <div class="triangle-wrap">
+            <canvas id="triangleCanvas" width="560" height="620"></canvas>
+          </div>
+          <div class="triangle-hint">👆 越靠近某个角，该因素权重越高</div>
+          <div class="weight-bars">
+            <div class="weight-bar-item">
+              <div class="weight-bar-icon prestige">🎓</div>
+              <div class="weight-bar-body">
+                <div class="weight-bar-header">
+                  <span class="weight-bar-name">学校名气</span>
+                  <span class="weight-bar-val prestige" id="val-prestige">3.3</span>
+                </div>
+                <div class="weight-bar-track">
+                  <div class="weight-bar-fill prestige" id="fill-prestige" style="width:33%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="weight-bar-item">
+              <div class="weight-bar-icon location">📍</div>
+              <div class="weight-bar-body">
+                <div class="weight-bar-header">
+                  <span class="weight-bar-name">地理位置</span>
+                  <span class="weight-bar-val location" id="val-location">3.3</span>
+                </div>
+                <div class="weight-bar-track">
+                  <div class="weight-bar-fill location" id="fill-location" style="width:33%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="weight-bar-item">
+              <div class="weight-bar-icon career">💰</div>
+              <div class="weight-bar-body">
+                <div class="weight-bar-header">
+                  <span class="weight-bar-name">就业前景</span>
+                  <span class="weight-bar-val career" id="val-career">3.3</span>
+                </div>
+                <div class="weight-bar-track">
+                  <div class="weight-bar-fill career" id="fill-career" style="width:33%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="insight-box anim-slide-up anim-delay-1">
+          <div class="insight-title">💡 后悔者说</div>
+          <div class="insight-text" id="insight-weights">"如果可以重来，我会在就业和名气之间找到更好的平衡。" —— 受访者 #2187</div>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('majors')">← 上一步</button>
+        <button class="btn btn-primary" onclick="goTo('confirm')">下一步</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 8: 确认页 ===== -->
+    <div class="page" id="page-confirm">
+      <div class="page-header">
+        <span class="step-indicator">确认信息</span>
+        <h2>你的志愿画像</h2>
+        <p class="subtitle">确认无误后，AI 将为你匹配最佳方案</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+      </div>
+      <div class="page-body">
+        <div class="summary-card anim-slide-up" id="confirm-summary"></div>
+        <div class="anim-slide-up anim-delay-1" style="text-align:center; padding: 16px 0;">
+          <p style="font-size:14px; color: var(--slate-400); line-height:1.6;">
+            基于 <strong style="color:var(--sunrise-500);">10,287</strong> 份真实后悔故事<br>
+            AI 将为你分析最适合的院校与专业
+          </p>
+        </div>
+      </div>
+      <div class="page-footer">
+        <button class="btn btn-ghost" onclick="goTo('weights')">← 修改</button>
+        <button class="btn btn-primary" onclick="generateResults()">🔮 开始匹配</button>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 9: 推荐结果 ===== -->
+    <div class="page" id="page-results">
+      <div class="results-header">
+        <h2>你的专属推荐</h2>
+        <div class="results-meta">
+          <span class="highlight-badge" id="result-score">610 分</span>
+          <span class="highlight-badge" id="result-province">广东省</span>
+          <span class="highlight-badge" id="result-subject">物理类</span>
+        </div>
+      </div>
+      <div class="score-info-bar">
+        <span class="score-display">共匹配 <strong id="result-count">12</strong> 所院校</span>
+        <button class="edit-btn" onclick="goTo('score')">修改条件</button>
+      </div>
+      <div class="page-body" id="results-list">
+        <!-- Filled by JS -->
+      </div>
+      <div class="page-footer" style="padding-bottom: 34px;">
+        <button class="btn btn-secondary" onclick="goTo('confirm')">← 调整偏好</button>
+        <button class="btn btn-primary" onclick="showToast('分享功能开发中 🚧')">📤 分享结果</button>
+      </div>
+    </div>
+
+    <!-- ========== LOADING ========== -->
+    <div class="loading-overlay" id="loading">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">正在分析后悔数据...</div>
+    </div>
+
+    <!-- ========== TOAST ========== -->
+    <div class="toast" id="toast"></div>
+
+  </div>
+</div>
+
+<script>
+// ========== STATE ==========
+const state = {
+  province: '',
+  score: '',
+  primarySubject: '',
+  secondarySubjects: [],
+  schoolTypes: [],
+  regions: [],
+  majors: [],
+  weights: { prestige: 5, location: 5, career: 5 },
+  currentPage: 'splash'
+};
+
+const provinces = [
+  '北京','上海','广东','浙江','江苏','湖北','四川','山东',
+  '河南','湖南','福建','安徽','河北','辽宁','陕西','重庆',
+  '天津','江西','广西','云南','贵州','山西','吉林','黑龙江',
+  '甘肃','内蒙古','新疆','海南','宁夏','青海','西藏'
+];
+
+// ========== INIT ==========
+function initProvinceGrid() {
+  const grid = document.getElementById('province-grid');
+  provinces.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'select-card';
+    div.textContent = p;
+    div.onclick = () => selectProvince(div, p);
+    grid.appendChild(div);
+  });
+}
+
+function selectProvince(el, name) {
+  document.querySelectorAll('#province-grid .select-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.province = name;
+  document.getElementById('btn-province').disabled = false;
+}
+
+// ========== SCORE ==========
+function updateScore(val) {
+  state.score = val;
+  document.getElementById('btn-score').disabled = !val || val < 100 || val > 750;
+}
+
+function setScore(val) {
+  const input = document.getElementById('score-input');
+  input.value = val;
+  updateScore(val);
+}
+
+// ========== SUBJECTS ==========
+function selectSubject(el, type) {
+  if (type === 'primary') {
+    document.querySelectorAll('#subject-primary .select-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    state.primarySubject = el.textContent;
+  } else {
+    if (el.classList.contains('selected')) {
+      el.classList.remove('selected');
+      state.secondarySubjects = state.secondarySubjects.filter(s => s !== el.textContent);
+    } else {
+      if (state.secondarySubjects.length >= 2) {
+        showToast('最多选 2 门再选科目');
+        return;
+      }
+      el.classList.add('selected');
+      state.secondarySubjects.push(el.textContent);
+    }
+  }
+  checkSubjectsReady();
+}
+
+function checkSubjectsReady() {
+  document.getElementById('btn-subjects').disabled = !(state.primarySubject && state.secondarySubjects.length === 2);
+}
+
+// ========== CHIPS ==========
+function toggleChip(el) {
+  el.classList.toggle('selected');
+  const container = el.parentElement;
+  const allChips = container.querySelectorAll('.chip.selected');
+  if (container.id === 'school-chips') {
+    state.schoolTypes = Array.from(allChips).map(c => c.textContent);
+  } else if (container.id === 'major-chips') {
+    state.majors = Array.from(allChips).map(c => c.textContent);
+  }
+}
+
+// ========== HOT CITIES ==========
+function toggleHotCity(el) {
+  const city = el.textContent;
+  if (el.classList.contains('selected')) {
+    el.classList.remove('selected');
+    removeRegionItem(city);
+  } else {
+    el.classList.add('selected');
+    addRegionItem(city);
+  }
+  refreshSelectedBar();
+}
+
+// ========== CASCADING PROVINCE PICKER ==========
+const provinceCityData = {
+  '北京': ['全部'],
+  '上海': ['全部'],
+  '天津': ['全部'],
+  '重庆': ['全部'],
+  '广东': ['广州','深圳','珠海','东莞','佛山','中山','惠州'],
+  '浙江': ['杭州','宁波','温州','嘉兴','绍兴','金华'],
+  '江苏': ['南京','苏州','无锡','常州','南通','徐州','扬州','镇江'],
+  '湖北': ['武汉','宜昌','襄阳','荆州','黄石'],
+  '四川': ['成都','绵阳','德阳','宜宾','南充','泸州'],
+  '山东': ['济南','青岛','烟台','威海','潍坊','淄博','临沂'],
+  '湖南': ['长沙','株洲','湘潭','衡阳','岳阳','常德'],
+  '福建': ['厦门','福州','泉州','漳州','莆田'],
+  '安徽': ['合肥','芜湖','蚌埠','马鞍山','安庆'],
+  '河北': ['石家庄','保定','唐山','廊坊','秦皇岛','邯郸'],
+  '辽宁': ['沈阳','大连','鞍山','抚顺','锦州'],
+  '陕西': ['西安','咸阳','宝鸡','渭南','延安'],
+  '河南': ['郑州','洛阳','开封','新乡','南阳'],
+  '江西': ['南昌','九江','赣州','景德镇','宜春'],
+  '广西': ['南宁','桂林','柳州','北海','玉林'],
+  '云南': ['昆明','大理','丽江','曲靖','玉溪'],
+  '贵州': ['贵阳','遵义','毕节','六盘水','安顺'],
+  '山西': ['太原','大同','长治','临汾','晋中'],
+  '吉林': ['长春','吉林','延边','四平','通化'],
+  '黑龙江': ['哈尔滨','大庆','齐齐哈尔','牡丹江','佳木斯'],
+  '甘肃': ['兰州','天水','酒泉','庆阳','张掖'],
+  '内蒙古': ['呼和浩特','包头','鄂尔多斯','赤峰','通辽'],
+  '新疆': ['乌鲁木齐','石河子','克拉玛依','昌吉','伊犁'],
+  '海南': ['海口','三亚','儋州','琼海'],
+  '宁夏': ['银川','石嘴山','吴忠','固原'],
+  '青海': ['西宁','海东','格尔木'],
+  '西藏': ['拉萨','日喀则','林芝','山南'],
+};
+
+// Track: { label: '广东' | '深圳' | '成都', type: 'province' | 'city' }
+let regionSelections = [];
+
+function initProvincePicker() {
+  const list = document.getElementById('province-list');
+  Object.entries(provinceCityData).forEach(([prov, cities]) => {
+    const item = document.createElement('div');
+    item.className = 'province-item';
+    item.dataset.province = prov;
+    item.innerHTML = `
+      <div class="province-header" onclick="toggleProvinceExpand('${prov}')">
+        <div class="province-check" data-check="${prov}" onclick="event.stopPropagation(); toggleProvinceCheck('${prov}')"></div>
+        <span class="province-name">${prov}</span>
+        <span class="province-count">${cities.length} 市</span>
+        <span class="province-arrow">▾</span>
+      </div>
+      <div class="province-cities">
+        <div class="province-cities-inner">
+          ${cities.map(c => `<div class="city-chip" data-city="${c}" data-prov="${prov}" onclick="event.stopPropagation(); toggleCityChip(this, '${prov}', '${c}')">${c}</div>`).join('')}
+        </div>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function toggleProvinceExpand(prov) {
+  const item = document.querySelector(`.province-item[data-province="${prov}"]`);
+  item.classList.toggle('expanded');
+}
+
+function toggleProvinceCheck(prov) {
+  const check = document.querySelector(`.province-check[data-check="${prov}"]`);
+  const cities = provinceCityData[prov];
+  const allSelected = cities.every(c => isRegionSelected(c)) && isRegionSelected(prov);
+
+  if (allSelected) {
+    // Deselect everything in this province
+    removeRegionItem(prov);
+    cities.forEach(c => removeRegionItem(c));
+    updateProvinceUI(prov);
+  } else {
+    // Select entire province
+    addRegionItem(prov);
+    cities.forEach(c => addRegionItem(c));
+    updateProvinceUI(prov);
+  }
+  refreshSelectedBar();
+  syncHotCities();
+}
+
+function toggleCityChip(el, prov, city) {
+  if (el.classList.contains('selected')) {
+    el.classList.remove('selected');
+    removeRegionItem(city);
+    // If province was fully selected, remove province-level selection
+    if (isRegionSelected(prov)) removeRegionItem(prov);
+  } else {
+    el.classList.add('selected');
+    addRegionItem(city);
+    // If all cities now selected, also add province
+    const cities = provinceCityData[prov];
+    if (cities.every(c => isRegionSelected(c))) {
+      addRegionItem(prov);
+    }
+  }
+  updateProvinceUI(prov);
+  refreshSelectedBar();
+}
+
+function isRegionSelected(label) {
+  return regionSelections.some(r => r.label === label);
+}
+
+function addRegionItem(label) {
+  const type = provinceCityData[label] ? 'province' : 'city';
+  if (!isRegionSelected(label)) {
+    regionSelections.push({ label, type });
+  }
+  state.regions = regionSelections.map(r => r.label);
+}
+
+function removeRegionItem(label) {
+  regionSelections = regionSelections.filter(r => r.label !== label);
+  state.regions = regionSelections.map(r => r.label);
+}
+
+function updateProvinceUI(prov) {
+  const check = document.querySelector(`.province-check[data-check="${prov}"]`);
+  const cities = provinceCityData[prov];
+  const selCount = cities.filter(c => isRegionSelected(c)).length;
+
+  check.classList.remove('checked', 'partial');
+  if (selCount === cities.length && isRegionSelected(prov)) {
+    check.classList.add('checked');
+  } else if (selCount > 0) {
+    check.classList.add('partial');
+  }
+
+  // Sync city chips
+  document.querySelectorAll(`.city-chip[data-prov="${prov}"]`).forEach(chip => {
+    const city = chip.dataset.city;
+    if (isRegionSelected(city)) {
+      chip.classList.add('selected');
+    } else {
+      chip.classList.remove('selected');
+    }
+  });
+}
+
+function refreshSelectedBar() {
+  const bar = document.getElementById('region-selected-bar');
+  if (regionSelections.length === 0) {
+    bar.innerHTML = '<span class="empty-hint">暂未选择</span>';
+    return;
+  }
+  bar.innerHTML = regionSelections.map(r => `
+    <span class="region-selected-tag">
+      ${r.type === 'province' ? '📌' : '📍'} ${r.label}
+      <button class="remove-tag" onclick="removeRegionAndRefresh('${r.label}')">×</button>
+    </span>
+  `).join('');
+}
+
+function removeRegionAndRefresh(label) {
+  const item = regionSelections.find(r => r.label === label);
+  if (item.type === 'province') {
+    // Remove province and all its cities
+    const cities = provinceCityData[label];
+    if (cities) cities.forEach(c => removeRegionItem(c));
+  }
+  removeRegionItem(label);
+
+  // Update UI for all affected provinces
+  const affectedProv = item.type === 'province' ? label : findProvinceForCity(label);
+  if (affectedProv) updateProvinceUI(affectedProv);
+
+  refreshSelectedBar();
+  syncHotCities();
+  state.regions = regionSelections.map(r => r.label);
+}
+
+function findProvinceForCity(city) {
+  return Object.entries(provinceCityData).find(([_, cities]) => cities.includes(city))?.[0];
+}
+
+function syncHotCities() {
+  document.querySelectorAll('#region-hot .chip').forEach(chip => {
+    const city = chip.textContent;
+    if (isRegionSelected(city)) {
+      chip.classList.add('selected');
+    } else {
+      chip.classList.remove('selected');
+    }
+  });
+}
+
+function startJourney() {
+  initProvinceGrid();
+  initProvincePicker();
+  goTo('province');
+}
+// ========== TRIANGLE WEIGHT PICKER ==========
+let triangleReady = false;
+
+function initTriangle() {
+  if (triangleReady) { drawTriangle(); return; }
+  const canvas = document.getElementById('triangleCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = 280, H = 310;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.scale(dpr, dpr);
+
+  // Triangle geometry
+  const pad = 40;
+  const tw = W - pad * 2;
+  const th = tw * Math.sqrt(3) / 2;
+  const ox = pad, oy = pad;
+
+  const A = { x: ox + tw / 2, y: oy };       // top — prestige
+  const B = { x: ox, y: oy + th };            // bottom-left — location
+  const C = { x: ox + tw, y: oy + th };       // bottom-right — career
+
+  let dot = { x: (A.x + B.x + C.x) / 3, y: (A.y + B.y + C.y) / 3 };
+  let dragging = false;
+
+  function getBarycentric(px, py) {
+    const [ax, ay] = [A.x, A.y];
+    const [bx, by] = [B.x, B.y];
+    const [cx, cy] = [C.x, C.y];
+    const d0x = cx - ax, d0y = cy - ay;
+    const d1x = bx - ax, d1y = by - ay;
+    const d2x = px - ax, d2y = py - ay;
+    const dot00 = d0x * d0x + d0y * d0y;
+    const dot01 = d0x * d1x + d0y * d1y;
+    const dot11 = d1x * d1x + d1y * d1y;
+    const dot02 = d0x * d2x + d0y * d2y;
+    const dot12 = d1x * d2x + d1y * d2y;
+    const inv = 1 / (dot00 * dot11 - dot01 * dot01);
+    const u = (dot11 * dot02 - dot01 * dot12) * inv;
+    const v = (dot00 * dot12 - dot01 * dot02) * inv;
+    const w = 1 - u - v;
+    return { prestige: Math.max(0, w), location: Math.max(0, v), career: Math.max(0, u) };
+  }
+
+  function clampToTriangle(px, py) {
+    let { prestige: w, location: v, career: u } = getBarycentric(px, py);
+    if (w < 0) w = 0; if (v < 0) v = 0; if (u < 0) u = 0;
+    const s = w + v + u;
+    if (s > 0) { w /= s; v /= s; u /= s; }
+    return {
+      x: w * A.x + v * B.x + u * C.x,
+      y: w * A.y + v * B.y + u * C.y
+    };
+  }
+
+  function updateWeights() {
+    const raw = getBarycentric(dot.x, dot.y);
+    const total = raw.prestige + raw.location + raw.career;
+    const s = total > 0 ? 10 / total : 10 / 3;
+    let p = Math.round(raw.prestige * s * 10) / 10;
+    let l = Math.round(raw.location * s * 10) / 10;
+    let c = Math.round((10 - p - l) * 10) / 10;
+    if (p < 0.3) p = 0.3; if (l < 0.3) l = 0.3; if (c < 0.3) c = 0.3;
+    const s2 = p + l + c;
+    p = Math.round(p * 10 / s2 * 10) / 10;
+    l = Math.round(l * 10 / s2 * 10) / 10;
+    c = Math.round((10 - p - l) * 10) / 10;
+
+    state.weights.prestige = p;
+    state.weights.location = l;
+    state.weights.career = c;
+
+    document.getElementById('val-prestige').textContent = p.toFixed(1);
+    document.getElementById('val-location').textContent = l.toFixed(1);
+    document.getElementById('val-career').textContent = c.toFixed(1);
+    document.getElementById('fill-prestige').style.width = (p * 10) + '%';
+    document.getElementById('fill-location').style.width = (l * 10) + '%';
+    document.getElementById('fill-career').style.width = (c * 10) + '%';
+
+    const maxKey = p >= l && p >= c ? 'prestige' : l >= c ? 'location' : 'career';
+    document.getElementById('insight-weights').textContent = {
+      prestige: '"学校牌子就是敲门砖，我当时低估了这一点。" —— 受访者 #1142',
+      location: '"城市决定了你的眼界和第一份实习，选对了少走五年弯路。" —— 受访者 #2187',
+      career: '"情怀不能当饭吃，就业数据不会骗人。" —— 受访者 #3509'
+    }[maxKey];
+  }
+
+  function drawTriangle() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Glow
+    const cx = (A.x + B.x + C.x) / 3, cy = (A.y + B.y + C.y) / 3;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 180);
+    glow.addColorStop(0, 'rgba(251,191,36,0.12)');
+    glow.addColorStop(0.6, 'rgba(251,191,36,0.04)');
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, 180, 0, Math.PI * 2); ctx.fill();
+
+    // Barycentric grid
+    ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+      const t = i / 4;
+      const pa = { x: A.x * (1 - t) + ((B.x + C.x) / 2) * t, y: A.y * (1 - t) + ((B.y + C.y) / 2) * t };
+      const pb = { x: B.x + (C.x - B.x) * t, y: B.y + (C.y - B.y) * t };
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      const pc = { x: B.x * (1 - t) + ((A.x + C.x) / 2) * t, y: B.y * (1 - t) + ((A.y + C.y) / 2) * t };
+      const pd = { x: A.x + (C.x - A.x) * t, y: A.y + (C.y - A.y) * t };
+      ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(pd.x, pd.y); ctx.stroke();
+      const pe = { x: C.x * (1 - t) + ((A.x + B.x) / 2) * t, y: C.y * (1 - t) + ((A.y + B.y) / 2) * t };
+      const pf = { x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t };
+      ctx.beginPath(); ctx.moveTo(pe.x, pe.y); ctx.lineTo(pf.x, pf.y); ctx.stroke();
+    }
+
+    // Triangle fill
+    const tg = ctx.createLinearGradient(A.x, A.y, C.x, C.y);
+    tg.addColorStop(0, 'rgba(254,243,199,0.65)');
+    tg.addColorStop(0.5, 'rgba(224,242,254,0.4)');
+    tg.addColorStop(1, 'rgba(252,231,243,0.55)');
+    ctx.fillStyle = tg;
+    ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
+    ctx.fill();
+
+    // Triangle border
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
+    ctx.stroke();
+
+    // Corner pill labels
+    const labels = [
+      { x: A.x, y: A.y - 20, t: '🎓 学校名气', c: '#D97706' },
+      { x: B.x - 4, y: B.y + 24, t: '📍 地理位置', c: '#0284C7' },
+      { x: C.x + 4, y: C.y + 24, t: '💰 就业前景', c: '#DB2777' }
+    ];
+
+    function drawPill(lx, ly, text, color, align) {
+      ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+      const m = ctx.measureText(text);
+      const pw = m.width + 14, ph = 22;
+      let ox;
+      if (align === 'center') ox = lx - pw / 2;
+      else if (align === 'right') ox = lx - pw;
+      else ox = lx;
+      const oy = ly - ph / 2;
+      ctx.fillStyle = 'white';
+      ctx.beginPath(); ctx.roundRect(ox, oy, pw, ph, 10); ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(ox, oy, pw, ph, 10); ctx.stroke();
+      ctx.fillStyle = color; ctx.textAlign = 'center';
+      ctx.fillText(text, ox + pw / 2, oy + 15);
+    }
+
+    drawPill(labels[0].x, labels[0].y, labels[0].t, labels[0].c, 'center');
+    drawPill(labels[1].x, labels[1].y, labels[1].t, labels[1].c, 'left');
+    drawPill(labels[2].x, labels[2].y, labels[2].t, labels[2].c, 'right');
+
+    // Dashed lines from dot to vertices
+    ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 1;
+    [A, B, C].forEach(v => { ctx.beginPath(); ctx.moveTo(dot.x, dot.y); ctx.lineTo(v.x, v.y); ctx.stroke(); });
+    ctx.setLineDash([]);
+
+    // Dot outer ring
+    ctx.beginPath(); ctx.arc(dot.x, dot.y, 15, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(249,115,22,0.12)'; ctx.fill();
+
+    // Dot body
+    const dg = ctx.createRadialGradient(dot.x - 2, dot.y - 2, 2, dot.x, dot.y, 10);
+    dg.addColorStop(0, '#FFFFFF'); dg.addColorStop(0.4, '#FFF7ED'); dg.addColorStop(1, '#F97316');
+    ctx.beginPath(); ctx.arc(dot.x, dot.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = dg; ctx.fill();
+    ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Highlight dot
+    ctx.beginPath(); ctx.arc(dot.x - 2, dot.y - 3, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
+  }
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = W / rect.width, sy = H / rect.height;
+    const c = e.touches ? e.touches[0] : e;
+    return { x: (c.clientX - rect.left) * sx, y: (c.clientY - rect.top) * sy };
+  }
+
+  function onStart(e) {
+    e.preventDefault();
+    const p = getCanvasPos(e);
+    if (Math.hypot(p.x - dot.x, p.y - dot.y) < 25) {
+      dragging = true; canvas.style.cursor = 'grabbing';
+    }
+  }
+  function onMove(e) {
+    if (!dragging) return; e.preventDefault();
+    const c = clampToTriangle(getCanvasPos(e).x, getCanvasPos(e).y);
+    dot.x = c.x; dot.y = c.y; drawTriangle(); updateWeights();
+  }
+  function onEnd() { dragging = false; canvas.style.cursor = 'grab'; }
+
+  canvas.addEventListener('mousedown', onStart);
+  canvas.addEventListener('mousemove', onMove);
+  canvas.addEventListener('mouseup', onEnd);
+  canvas.addEventListener('mouseleave', onEnd);
+  canvas.addEventListener('touchstart', onStart, { passive: false });
+  canvas.addEventListener('touchmove', onMove, { passive: false });
+  canvas.addEventListener('touchend', onEnd);
+  canvas.style.cursor = 'grab';
+
+  triangleReady = true;
+  drawTriangle();
+  updateWeights();
+}
+
+// ========== NAVIGATION ==========
+goTo = function(pageName) {
+  const currentEl = document.querySelector('.page.active');
+  if (currentEl) {
+    currentEl.classList.add('exit-left');
+    setTimeout(() => {
+      currentEl.classList.remove('active', 'exit-left');
+    }, 400);
+  }
+
+  const targetEl = document.getElementById('page-' + pageName);
+  if (targetEl) {
+    state.currentPage = pageName;
+    setTimeout(() => {
+      targetEl.classList.add('active');
+      // Re-trigger animations
+      targetEl.querySelectorAll('.anim-slide-up').forEach(el => {
+        el.style.animation = 'none';
+        el.offsetHeight;
+        el.style.animation = '';
+      });
+    }, 150);
+  }
+
+  // Build confirmation summary when entering confirm page
+  if (pageName === 'confirm') buildConfirmSummary();
+  // Init triangle when entering weights page
+  if (pageName === 'weights') setTimeout(initTriangle, 80);
+}
+
+// ========== CONFIRM ==========
+function buildConfirmSummary() {
+  const container = document.getElementById('confirm-summary');
+  const rows = [
+    { key: '省份', value: state.province || '未选择' },
+    { key: '分数', value: state.score ? state.score + ' 分' : '未填写' },
+    { key: '首选科目', value: state.primarySubject || '未选择' },
+    { key: '再选科目', value: state.secondarySubjects.join('、') || '未选择' },
+    { key: '院校偏好', value: state.schoolTypes.join('、') || '不限' },
+    { key: '地域偏好', value: state.regions.join('、') || '不限' },
+    { key: '专业偏好', value: state.majors.join('、') || '不限' },
+    { key: '学校名气权重', value: state.weights.prestige.toFixed(1) },
+    { key: '地理位置权重', value: state.weights.location.toFixed(1) },
+    { key: '就业前景权重', value: state.weights.career.toFixed(1) },
+  ];
+  container.innerHTML = rows.map(r => `
+    <div class="summary-row"><span class="key">${r.key}</span><span class="value">${r.value}</span></div>
+  `).join('');
+}
+
+// ========== RESULTS ==========
+const mockResults = [
+  { rank:1, name:'华南理工大学', match:'high', tag:'稳妥匹配', score:605, city:'广州', reason:'电子信息类与你的选科高度契合，就业率 96.2%' },
+  { rank:2, name:'深圳大学', match:'high', tag:'稳妥匹配', score:595, city:'深圳', reason:'计算机专业排名上升快，地处科技中心' },
+  { rank:3, name:'武汉理工大学', match:'high', tag:'稳妥匹配', score:598, city:'武汉', reason:'工科强校，汽车/机械方向与你的偏好一致' },
+  { rank:4, name:'湖南大学', match:'medium', tag:'较稳', score:608, city:'长沙', reason:'综合实力强，校园文化丰富' },
+  { rank:5, name:'西南交通大学', match:'medium', tag:'较稳', score:592, city:'成都', reason:'交通/土木领域传统强校' },
+  { rank:6, name:'南京航空航天大学', match:'medium', tag:'较稳', score:602, city:'南京', reason:'航天/自动化方向强势' },
+  { rank:7, name:'电子科技大学', match:'reach', tag:'冲刺', score:625, city:'成都', reason:'电子信息领域全国顶尖' },
+  { rank:8, name:'中山大学', match:'reach', tag:'冲刺', score:632, city:'广州', reason:'华南地区综合排名第一' },
+  { rank:9, name:'华中科技大学', match:'reach', tag:'冲刺', score:628, city:'武汉', reason:'工科和医学双强' },
+  { rank:10, name:'华东理工大学', match:'medium', tag:'较稳', score:600, city:'上海', reason:'化工/材料领域领先' },
+  { rank:11, name:'北京交通大学', match:'reach', tag:'冲刺', score:618, city:'北京', reason:'交通/通信强校，北京资源丰富' },
+  { rank:12, name:'河海大学', match:'high', tag:'稳妥匹配', score:588, city:'南京', reason:'水利工程全国第一' },
+];
+
+function generateResults() {
+  const loading = document.getElementById('loading');
+  loading.classList.add('active');
+
+  // Update result header
+  document.getElementById('result-score').textContent = (state.score || '610') + ' 分';
+  document.getElementById('result-province').textContent = state.province || '广东省';
+  document.getElementById('result-subject').textContent = (state.primarySubject || '物理') + '类';
+  document.getElementById('result-count').textContent = mockResults.length;
+
+  // Build result cards
+  const list = document.getElementById('results-list');
+  list.innerHTML = mockResults.map((r, i) => `
+    <div class="result-card match-${r.match} anim-slide-up" style="animation-delay:${i * 0.06}s">
+      <div class="result-top">
+        <div class="rank-badge">${r.rank}</div>
+        <div class="uni-name">${r.name}</div>
+        <span class="match-tag ${r.match}">${r.tag}</span>
+      </div>
+      <div class="result-detail-row">
+        <span>录取参考: ${r.score} 分</span>
+        <span>📍 ${r.city}</span>
+      </div>
+      <div style="margin-top:8px; font-size:13px; color: var(--slate-500);">${r.reason}</div>
+    </div>
+  `).join('');
+
+  // Simulate loading
+  setTimeout(() => {
+    loading.classList.remove('active');
+    goTo('results');
+  }, 2000);
+}
+
+// ========== TOAST ==========
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ========== INIT ==========
+document.addEventListener('DOMContentLoaded', () => {
+  initProvinceGrid();
+});
+
+// Prevent zoom on double tap
+document.addEventListener('dblclick', function(e) {
+  if (e.target.closest('.page')) e.preventDefault();
+}, { passive: false });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "$schema": "偏好选项字典 + 权重预设。UI 下拉/切换用。",
+  "schoolTypes": [
+    "985 高校", "211 高校", "双一流", "普通一本", "综合类大学",
+    "理工类大学", "财经类大学", "师范类大学", "医药类大学", "语言类大学"
+  ],
+  "majors": [
+    "计算机 / AI", "电子信息", "临床医学", "金融经济", "法律",
+    "新闻传播", "数学 / 统计", "建筑 / 土木", "机械 / 自动化",
+    "生物 / 化学", "外语 / 文学", "心理学", "艺术设计", "教育学",
+    "管理学", "先不确定"
+  ],
+  "weightPresets": [
+    { "key": "prestige", "label": "名校光环", "weights": { "prestige": 7, "location": 1.5, "career": 1.5 } },
+    { "key": "career",   "label": "就业至上", "weights": { "prestige": 1.5, "location": 1.5, "career": 7 } },
+    { "key": "location", "label": "换个城市", "weights": { "prestige": 1.5, "location": 7, "career": 1.5 } },
+    { "key": "balance",  "label": "均衡",     "weights": { "prestige": 3.3, "location": 3.3, "career": 3.4 } }
+  ]
+}

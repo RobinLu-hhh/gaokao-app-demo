@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>后端通路验证 · 高考志愿填报</title>
+  <style>
+    :root { --brand:#4f46e5; --ok:#10b981; --err:#ef4444; --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+    h1 { margin:0 0 8px; font-size:22px; }
+    .hint { color:var(--muted); font-size:13px; margin-bottom:24px; }
+    .card { background:var(--card); border-radius:12px; padding:20px; margin-bottom:20px; border:1px solid #334155; }
+    .card h2 { margin:0 0 12px; font-size:16px; display:flex; align-items:center; gap:8px; }
+    .badge { padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+    .badge.get { background:#065f46; color:#a7f3d0; }
+    .badge.post { background:#7c2d12; color:#fed7aa; }
+    .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    input, select { background:#0f172a; border:1px solid #475569; color:var(--text); padding:8px 12px; border-radius:6px; font-size:14px; }
+    button { background:var(--brand); color:white; border:none; padding:8px 16px; border-radius:6px; font-size:14px; cursor:pointer; font-weight:500; }
+    button:hover { background:#4338ca; }
+    button:disabled { background:#475569; cursor:not-allowed; }
+    .status { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; margin-left:8px; }
+    .status.ok { background:var(--ok); color:white; }
+    .status.err { background:var(--err); color:white; }
+    pre { background:#0f172a; padding:12px; border-radius:6px; font-size:12px; overflow:auto; max-height:400px; color:#a5f3fc; border:1px solid #334155; }
+    .items { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:12px; margin-top:12px; }
+    .item { background:#0f172a; padding:14px; border-radius:8px; border-left:3px solid var(--brand); }
+    .item .school { font-size:15px; font-weight:600; margin-bottom:4px; }
+    .item .major { color:var(--muted); font-size:13px; margin-bottom:8px; }
+    .tier { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+    .tier.reach { background:#7f1d1d; color:#fecaca; }
+    .tier.match { background:#065f46; color:#a7f3d0; }
+    .tier.safety { background:#1e40af; color:#bfdbfe; }
+    .prob { float:right; font-weight:600; font-size:16px; color:#fbbf24; }
+  </style>
+</head>
+<body>
+  <h1>🎯 后端通路验证页</h1>
+  <div class="hint">后端 API 地址：<code id="baseUrl">http://127.0.0.1:8000</code>　·　打开浏览器控制台可查看完整响应。</div>
+
+  <!-- 1. 健康检查 -->
+  <div class="card">
+    <h2><span class="badge get">GET</span> /api/v1/health <span id="s-health" class="status"></span></h2>
+    <button onclick="callHealth()">调用</button>
+    <pre id="r-health">（点击按钮触发）</pre>
+  </div>
+
+  <!-- 2. 省份列表 -->
+  <div class="card">
+    <h2><span class="badge get">GET</span> /api/v1/provinces <span id="s-prov" class="status"></span></h2>
+    <button onclick="callProvinces()">调用</button>
+    <div id="r-prov-list"></div>
+    <pre id="r-prov" style="display:none"></pre>
+  </div>
+
+  <!-- 3. 分数查位次 -->
+  <div class="card">
+    <h2><span class="badge post">POST</span> /api/v1/rank/lookup <span id="s-rank" class="status"></span></h2>
+    <div class="row">
+      <select id="rank-prov">
+        <option value="44">广东 (44)</option>
+        <option value="41">河南 (41)</option>
+        <option value="11">北京 (11)</option>
+        <option value="51">四川 (51)</option>
+        <option value="32">江苏 (32)</option>
+      </select>
+      <select id="rank-subj">
+        <option value="物理">物理</option>
+        <option value="历史">历史</option>
+      </select>
+      <input id="rank-score" type="number" value="620" min="0" max="750" placeholder="分数" />
+      <button onclick="callRank()">查位次</button>
+    </div>
+    <pre id="r-rank">（选择省份/科目/分数后点击）</pre>
+  </div>
+
+  <!-- 4. 冲稳保推荐 -->
+  <div class="card">
+    <h2><span class="badge post">POST</span> /api/v1/recommendations <span id="s-rec" class="status"></span></h2>
+    <div class="row">
+      <input id="rec-score" type="number" value="620" placeholder="分数" />
+      <input id="rec-rank" type="number" value="8200" placeholder="位次" />
+      <button onclick="callRec()">生成冲稳保</button>
+    </div>
+    <div id="r-rec-list" class="items"></div>
+    <pre id="r-rec" style="display:none"></pre>
+  </div>
+
+  <script>
+    const BASE = 'http://127.0.0.1:8000/api/v1';
+
+    function setStatus(id, ok, text) {
+      const el = document.getElementById(id);
+      el.className = 'status ' + (ok ? 'ok' : 'err');
+      el.textContent = text;
+    }
+
+    async function callHealth() {
+      try {
+        const r = await fetch(BASE + '/health');
+        const j = await r.json();
+        document.getElementById('r-health').textContent = JSON.stringify(j, null, 2);
+        setStatus('s-health', true, r.status + ' OK');
+      } catch (e) {
+        document.getElementById('r-health').textContent = '❌ ' + e.message;
+        setStatus('s-health', false, 'ERROR');
+      }
+    }
+
+    async function callProvinces() {
+      try {
+        const r = await fetch(BASE + '/provinces');
+        const j = await r.json();
+        setStatus('s-prov', true, r.status + ' · ' + j.data.length + ' 省');
+        const html = j.data.map(p => `
+          <div class="item">
+            <div class="school">${p.name} <span style="color:#94a3b8;font-size:12px;">(${p.code})</span> ${p.hot ? '🔥' : ''}</div>
+            <div class="major">${p.subjectMode} · ${p.admissionMode}</div>
+          </div>
+        `).join('');
+        document.getElementById('r-prov-list').innerHTML = '<div class="items">' + html + '</div>';
+        document.getElementById('r-prov').textContent = JSON.stringify(j, null, 2);
+      } catch (e) {
+        setStatus('s-prov', false, 'ERROR');
+        document.getElementById('r-prov-list').innerHTML = '❌ ' + e.message;
+      }
+    }
+
+    async function callRank() {
+      try {
+        const body = {
+          provinceCode: document.getElementById('rank-prov').value,
+          primarySubject: document.getElementById('rank-subj').value,
+          score: parseInt(document.getElementById('rank-score').value),
+          year: 2025,
+        };
+        const r = await fetch(BASE + '/rank/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const j = await r.json();
+        setStatus('s-rank', r.ok, r.status);
+        document.getElementById('r-rank').textContent =
+          '请求：' + JSON.stringify(body) + '\n\n响应：\n' + JSON.stringify(j, null, 2);
+      } catch (e) {
+        setStatus('s-rank', false, 'ERROR');
+        document.getElementById('r-rank').textContent = '❌ ' + e.message;
+      }
+    }
+
+    async function callRec() {
+      try {
+        const body = {
+          province: '广东', provinceCode: '44',
+          score: parseInt(document.getElementById('rec-score').value),
+          rank: parseInt(document.getElementById('rec-rank').value),
+          primarySubject: '物理',
+          secondarySubjects: ['化学', '生物'],
+          schoolTypes: ['985', '211'],
+          regions: [],
+          excludedRegions: [],
+          majors: ['计算机类'],
+          excludedMajors: [],
+          weights: { prestige: 0.5, location: 0.3, career: 0.2 },
+        };
+        const r = await fetch(BASE + '/recommendations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const j = await r.json();
+        setStatus('s-rec', r.ok, r.status + ' · ' + j.data.length + ' 条');
+        const html = j.data.map(x => `
+          <div class="item">
+            <span class="tier ${x.tier}">${x.tier.toUpperCase()}</span>
+            <span class="prob">${Math.round(x.admissionProbability * 100)}%</span>
+            <div class="school" style="margin-top:8px">${x.schoolName} · <span style="color:#94a3b8">${x.schoolLevel}</span></div>
+            <div class="major">${x.majorName} · ${x.city}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:6px;">${x.reason}</div>
+          </div>
+        `).join('');
+        document.getElementById('r-rec-list').innerHTML = html;
+      } catch (e) {
+        setStatus('s-rec', false, 'ERROR');
+        document.getElementById('r-rec-list').innerHTML = '❌ ' + e.message;
+      }
+    }
+
+    // 页面加载后自动跑一次健康检查
+    window.addEventListener('DOMContentLoaded', callHealth);
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "$schema": "文案字典：卖点/UI 提示/维度名言。改文案不需要改代码。",
+  "splash": {
+    "brandIcon": "🌅",
+    "brandTitle": "后悔档案馆",
+    "brandTag": "在填志愿这一步，别留下遗憾",
+    "features": [
+      "基于你的分数 + 选科精准匹配",
+      "冲 · 稳 · 保 · 垫 四档梯度推荐",
+      "3 分钟完成，可随时保存进度"
+    ]
+  },
+  "triangleWeightQuotes": {
+    "default":  "\"如果可以重来，我会在就业和名气之间找到更好的平衡。\" —— 受访者 #2187",
+    "prestige": "\"学校牌子就是敲门砖，我当时低估了这一点。\" —— 受访者 #1142",
+    "location": "\"城市决定了你的眼界和第一份实习，选对了少走五年弯路。\" —— 受访者 #2187",
+    "career":   "\"情怀不能当饭吃，就业数据不会骗人。\" —— 受访者 #3509"
+  },
+  "confidenceMeta": {
+    "green":  { "text": "高置信", "color": "#10b981", "hint": "基于官方一分一段数据插值" },
+    "yellow": { "text": "中置信", "color": "#eab308", "hint": "本科线附近，误差 ±8-10%" },
+    "orange": { "text": "低置信", "color": "#f97316", "hint": "锚点外推，误差可能较大" },
+    "red":    { "text": "不可用", "color": "#ef4444", "hint": "数据缺失，请手动输入位次" }
+  },
+  "tierBadge": {
+    "reach":  { "text": "冲", "className": "tier-reach" },
+    "match":  { "text": "稳", "className": "tier-match" },
+    "safety": { "text": "保", "className": "tier-safety" },
+    "floor":  { "text": "垫", "className": "tier-floor" }
+  },
+  "subjectModeLabel": {
+    "new_3plus3": "3+3",
+    "new_3plus1plus2": "3+1+2",
+    "traditional_science": "文理分科",
+    "traditional_arts": "文理分科"
+  },
+  "disclaimer": "⚠️ 推荐结果基于 Mock 数据演示，实际填报请以省考试院公布数据为准"
+}

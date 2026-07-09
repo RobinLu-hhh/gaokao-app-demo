@@ -1,0 +1,9 @@
+# === 阶段1: 通路依赖 ===
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+
+# === 阶段2: MySQL 数据源 ===
+sqlalchemy[asyncio]==2.0.36
+aiomysql==0.2.0
+cryptography>=43.0.0   # MySQL 8 默认 caching_sha2_password 需要

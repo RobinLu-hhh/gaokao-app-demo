@@ -1,0 +1,115 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+  background: #0f172a;
+  min-height: 100vh;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  color: var(--slate-900);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+input,
+textarea {
+  font-family: inherit;
+}
+
+/* Hide scrollbars in phone frame */
+.page::-webkit-scrollbar,
+.page-body::-webkit-scrollbar {
+  display: none;
+}
+.page,
+.page-body {
+  scrollbar-width: none;
+}
+
+/* Common animations */
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.anim-slide-up {
+  animation: slideUp 0.5s var(--ease-out-expo) both;
+}
+.anim-delay-1 {
+  animation-delay: 0.1s;
+}
+.anim-delay-2 {
+  animation-delay: 0.2s;
+}
+.anim-delay-3 {
+  animation-delay: 0.3s;
+}
+
+/* Route transitions - slide */
+.slide-enter-active,
+.slide-leave-active {
+  transition: opacity 0.35s var(--ease-out-expo), transform 0.35s var(--ease-out-expo);
+}
+.slide-enter-from {
+  opacity: 0;
+  transform: translateX(40px);
+}
+.slide-leave-to {
+  opacity: 0;
+  transform: translateX(-40px);
+}
+.slide-leave-active {
+  position: absolute;
+  inset: 0;
+}
+
+/* Vant overrides to match design system */
+.van-toast {
+  border-radius: var(--radius-md) !important;
+}

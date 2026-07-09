@@ -1,0 +1,24 @@
+{
+  "$schema": "3+1+2 模式合法组合表 + 各省份选科模式映射。数据来源：教育部规定。",
+  "combinations312": [
+    { "primary": "物理", "secondary": ["化学", "生物"], "coverage": 97.4, "desc": "最广，理工医覆盖" },
+    { "primary": "物理", "secondary": ["化学", "地理"], "coverage": 95.8, "desc": "理工 + 地科" },
+    { "primary": "物理", "secondary": ["化学", "政治"], "coverage": 95.2, "desc": "理工 + 公检法" },
+    { "primary": "物理", "secondary": ["生物", "地理"], "coverage": 87.6, "desc": "偏理科但缺化学" },
+    { "primary": "物理", "secondary": ["生物", "政治"], "coverage": 87.1, "desc": "偏理科交叉文" },
+    { "primary": "物理", "secondary": ["地理", "政治"], "coverage": 86.3, "desc": "偏交叉学科" },
+    { "primary": "历史", "secondary": ["化学", "生物"], "coverage": 51.2, "desc": "文史 + 理科补充" },
+    { "primary": "历史", "secondary": ["化学", "地理"], "coverage": 50.8, "desc": "文史 + 地质化学" },
+    { "primary": "历史", "secondary": ["化学", "政治"], "coverage": 50.3, "desc": "文史 + 化学" },
+    { "primary": "历史", "secondary": ["生物", "地理"], "coverage": 49.7, "desc": "文史 + 生地" },
+    { "primary": "历史", "secondary": ["生物", "政治"], "coverage": 49.2, "desc": "文史交叉" },
+    { "primary": "历史", "secondary": ["地理", "政治"], "coverage": 48.6, "desc": "传统文科" }
+  ],
+  "modeByProvince": {
+    "new_3plus3": ["浙江", "上海", "北京", "天津", "山东", "海南"],
+    "new_3plus1plus2": [
+      "广东", "福建", "江苏", "湖南", "湖北", "河北", "辽宁", "重庆",
+      "黑龙江", "吉林", "甘肃", "安徽", "江西", "贵州", "广西"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "冲稳保垫梯度算法参数。可运营侧调整。",
+  "baseCoefficients": {
+    "reach":  { "min": 0.85, "max": 0.95 },
+    "match":  { "min": 0.95, "max": 1.10 },
+    "safety": { "min": 1.10, "max": 1.30 },
+    "floor":  { "min": 1.30, "max": 1.60 }
+  },
+  "provinceAdjust": {
+    "河南": { "tighten": 0.03 },
+    "山东": { "tighten": 0.03 },
+    "广东": { "tighten": 0.03 },
+    "北京": { "loosen":  0.03 },
+    "上海": { "loosen":  0.03 },
+    "天津": { "loosen":  0.03 }
+  },
+  "labels": [
+    { "key": "reach",  "label": "梦想院校", "emotionalLabel": "🚀 跳一跳够得着", "probabilityLabel": "录取概率 5%-30%",  "color": "var(--sky-500)" },
+    { "key": "match",  "label": "稳妥选择", "emotionalLabel": "🎯 和你最匹配的",  "probabilityLabel": "录取概率 30%-70%", "color": "var(--sunrise-500)" },
+    { "key": "safety", "label": "保底院校", "emotionalLabel": "🛡️ 稳稳的幸福",  "probabilityLabel": "录取概率 70%-95%", "color": "var(--success-500)" },
+    { "key": "floor",  "label": "绝对保底", "emotionalLabel": "📋 最差也就这里", "probabilityLabel": "录取概率 > 95%",   "color": "var(--slate-500)" }
+  ],
+  "regretRisk": {
+    "highThreshold":   { "max": 60, "spread": 45 },
+    "mediumThreshold": { "max": 45, "spread": 25 }
+  }
+}
