@@ -1,8 +1,9 @@
 """SQLAlchemy ORM 模型。
 
-三张表的最小可用设计：
+四张表的最小可用设计：
 - provinces：省份元数据
 - rank_lookup：一分一段表（省 + 年 + 科目 + 分数 → 累计位次）
+- majors：专业主档（60+ 热门专业，前端筛选/展示用）
 - admission_records：院校专业录取记录（阶段2 用于冲稳保推荐）
 """
 from __future__ import annotations
@@ -30,6 +31,33 @@ class Province(Base):
     admission_mode: Mapped[str] = mapped_column(String(32), nullable=False, comment="投档模式")
     batch_count: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     hot: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+
+
+class Major(Base):
+    """专业主档 —— 60+ 热门专业，8 大学科门类。playground 用固定短码。"""
+
+    __tablename__ = "majors"
+
+    code: Mapped[str] = mapped_column(String(32), primary_key=True, comment="cs/med/law/econ …")
+    name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    category: Mapped[str] = mapped_column(
+        String(16), nullable=False, index=True,
+        comment="工/理/医/文/经/管/法/教/农/艺",
+    )
+    first_level_discipline: Mapped[str] = mapped_column(
+        String(64), nullable=False, comment='"计算机类" / "临床医学类" / "工商管理类"'
+    )
+    hot_score: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=50, comment="热度 0-100，前端 sort 用"
+    )
+    default_subject_requirement: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="不限",
+        comment='"物+化" / "物" / "不限"（默认，学校层可 override）',
+    )
+    score_offset: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=0,
+        comment="相对学校基准分的偏移（计算机 +25、临床 +18、农林 -15）",
+    )
 
 
 class RankLookup(Base):

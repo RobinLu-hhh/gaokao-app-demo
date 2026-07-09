@@ -1,9 +1,19 @@
 import type { RankLookupResult } from '@/types'
 import { findAnchorSync } from '@/services/anchor.service'
 
+const FULL_SCORE = 750
+const HIGH_TAIL_EXPONENT = 2.8
+
 /**
- * 双锚点线性插值 - 根据分数反查位次
+ * 4 段分位插值 + 高分幂律尾部 - 根据分数反查位次
  * 详见 PRD 4.2.1 位次估算算法
+ *
+ * 分布假设：高考分数近似正态分布，特招线上/本科线上/本科线下三个区间的斜率完全不同：
+ * 头部（>特招线）rank 随分数升高呈幂律衰减（尾部越靠满分越稀疏）；
+ * 中段（本科~特招）近似线性；
+ * 尾部（<本科线）线性收敛到全省最后一名。
+ *
+ * 4 个锚点：满分 750→rank 1、特招线→specialRank、本科线→undergradRank、300 分→total*0.995。
  * 锚点数据从 anchor.service 读，未来切远程 API 只改 service 内部。
  */
 export function estimateRank(score: number, province: string, primarySubject: string): RankLookupResult {
@@ -20,14 +30,28 @@ export function estimateRank(score: number, province: string, primarySubject: st
 
   const { specialLine, specialRank, undergradLine, undergradRank, totalCandidates } = anchor
 
+  if (score >= FULL_SCORE) {
+    return {
+      rank: 1,
+      sameScoreCount: 1,
+      confidence: 'orange',
+      errorMargin: '±30%',
+      source: 'extrapolated',
+    }
+  }
+
   if (score >= specialLine) {
-    const factor = 0.85
-    const estimated = Math.max(1, Math.round(specialRank * (specialLine / score) * factor))
+    // 高分尾部：rank = specialRank * ((750-score)/(750-specialLine))^k
+    // k=2.8 近似正态分布右尾在批次线以上的衰减速率
+    const deltaTop = FULL_SCORE - specialLine
+    const deltaNow = FULL_SCORE - score
+    const ratio = Math.max(0, deltaNow / deltaTop)
+    const estimated = Math.max(1, Math.round(specialRank * Math.pow(ratio, HIGH_TAIL_EXPONENT)))
     return {
       rank: estimated,
-      sameScoreCount: Math.round(estimated * 0.04),
+      sameScoreCount: Math.max(1, Math.round(estimated * 0.04)),
       confidence: 'orange',
-      errorMargin: '±15%',
+      errorMargin: '±20%',
       source: 'extrapolated',
     }
   }
@@ -47,9 +71,13 @@ export function estimateRank(score: number, province: string, primarySubject: st
     }
   }
 
-  const factor = 1.3
-  const perScorePeople = (undergradRank - specialRank) / (specialLine - undergradLine)
-  const estimated = Math.min(totalCandidates, Math.round(undergradRank + (undergradLine - score) * perScorePeople * factor))
+  // 本科线下：线性收敛到全省最末（total * 0.995），300 分作为下锚
+  const bottomAnchorScore = 300
+  const bottomAnchorRank = Math.round(totalCandidates * 0.995)
+  const scoreRange = undergradLine - bottomAnchorScore
+  const rankRange = bottomAnchorRank - undergradRank
+  const proportion = Math.min(1, Math.max(0, (undergradLine - score) / scoreRange))
+  const estimated = Math.min(totalCandidates, Math.round(undergradRank + proportion * rankRange))
   return {
     rank: estimated,
     sameScoreCount: Math.round(estimated * 0.06),

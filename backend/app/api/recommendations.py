@@ -18,7 +18,7 @@ async def create_recommendations(req: RecommendationRequest) -> ApiResponse:
 
         async with SessionLocal() as session:
             items = await recommendation_repo.query_for_user(
-                session, province_code=req.province_code
+                session, province_code=req.province_code, user_rank=req.rank
             )
     else:
         items = build_recommendations(

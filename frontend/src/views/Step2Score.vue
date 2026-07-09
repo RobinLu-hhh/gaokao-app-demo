@@ -5,13 +5,12 @@ import PageHeader from '@/components/PageHeader.vue'
 import StepProgress from '@/components/StepProgress.vue'
 import FooterActions from '@/components/FooterActions.vue'
 import { useFormStore } from '@/stores/form'
-import { validateRankVsScore } from '@/utils/rank'
 
 const router = useRouter()
 const form = useFormStore()
 
 const scoreInput = ref<string>(form.score ? String(form.score) : '')
-const manualRankInput = ref<string>('')
+const rankInput = ref<string>(form.rank ? String(form.rank) : '')
 
 function onScoreInput(e: Event) {
   const target = e.target as HTMLInputElement
@@ -20,35 +19,20 @@ function onScoreInput(e: Event) {
   form.setScore(val ? Number(val) : null)
 }
 
-const rankBox = computed(() => {
-  if (!form.rank) return null
-  return {
-    rank: form.rank,
-    conf: form.rankConfidence,
-    source: form.rankSource,
-  }
+function onRankInput(e: Event) {
+  const target = e.target as HTMLInputElement
+  const val = target.value.replace(/[^\d]/g, '').slice(0, 7)
+  rankInput.value = val
+  form.setRankManually(val ? Number(val) : null)
+}
+
+watch(() => form.rank, (v) => {
+  const s = v ? String(v) : ''
+  if (s !== rankInput.value) rankInput.value = s
 })
 
-const confMeta: Record<string, { text: string; color: string; hint: string }> = {
-  green: { text: '高置信', color: '#10b981', hint: '基于官方一分一段数据插值' },
-  yellow: { text: '中置信', color: '#eab308', hint: '本科线附近，误差 ±8-10%' },
-  orange: { text: '低置信', color: '#f97316', hint: '锚点外推，误差可能较大' },
-  red: { text: '不可用', color: '#ef4444', hint: '数据缺失，请手动输入位次' },
-}
-
-const showManual = ref(false)
-function applyManualRank() {
-  const n = Number(manualRankInput.value.replace(/[^\d]/g, ''))
-  if (!n) return
-  const check = validateRankVsScore(n, form.rank || n)
-  if (!check.valid && form.rank) {
-    if (!confirm(`${check.message}\n\n是否确认使用手动输入的位次？`)) return
-  }
-  form.setRankManually(n)
-  showManual.value = false
-}
-
-const canProceed = computed(() => form.scoreValid)
+const rankValid = computed(() => !!form.rank && form.rank >= 1 && form.rank <= 2_000_000)
+const canProceed = computed(() => form.scoreValid && rankValid.value)
 
 function next() {
   if (!canProceed.value) return
@@ -56,19 +40,11 @@ function next() {
   router.push('/step/3')
 }
 function back() { router.push('/step/1') }
-
-watch(
-  () => form.province,
-  () => {
-    // 分数触发时会重估
-    if (form.score) form.setScore(form.score)
-  },
-)
 </script>
 
 <template>
   <div class="page">
-    <PageHeader :step="2" title="你估分多少？" :subtitle="`${form.province || '你的省份'} · 2026 年高考`" />
+    <PageHeader :step="2" title="你估分和位次？" :subtitle="`${form.province || '你的省份'} · 2026 年高考`" />
     <StepProgress :current-step="2" />
 
     <div class="page-body">
@@ -86,45 +62,30 @@ watch(
       </div>
       <div class="score-hint">请输入 100-750 之间的整数</div>
 
-      <div v-if="rankBox" class="rank-card anim-slide-up anim-delay-1">
-        <div class="rank-title">
-          你的预估位次
-          <span
-            v-if="rankBox.conf"
-            class="conf-badge"
-            :style="{ background: confMeta[rankBox.conf].color + '15', color: confMeta[rankBox.conf].color }"
-          >
-            {{ confMeta[rankBox.conf].text }}
-          </span>
+      <div class="rank-card anim-slide-up anim-delay-1">
+        <div class="rank-label">
+          你的位次（一分一段表中的排名）
+          <span class="rank-required">*必填</span>
         </div>
-        <div class="rank-value">≈ {{ rankBox.rank.toLocaleString() }}</div>
-        <div class="rank-hint">{{ rankBox.conf ? confMeta[rankBox.conf].hint : '' }}</div>
-        <button class="manual-btn" @click="showManual = !showManual">
-          {{ showManual ? '取消手动输入' : '📝 手动输入更准位次' }}
-        </button>
-        <div v-if="showManual" class="manual-box">
+        <div class="rank-input-wrap">
           <input
-            v-model="manualRankInput"
             type="tel"
             inputmode="numeric"
-            placeholder="输入实际位次"
-            class="manual-input"
+            maxlength="7"
+            placeholder="例如 9500"
+            class="rank-input"
+            :value="rankInput"
+            @input="onRankInput"
           />
-          <button class="manual-apply" @click="applyManualRank">应用</button>
+          <span class="rank-unit">名</span>
         </div>
-      </div>
-
-      <div v-else-if="form.scoreValid" class="waiting-card anim-slide-up anim-delay-1">
-        <div class="waiting-icon">⏳</div>
-        <div class="waiting-title">位次估算将在下一步显示</div>
-        <div class="waiting-text">
-          位次估算需要「省份 + 分数 + 选科」三个条件。<br />
-          下一步选完选科后会自动计算。
+        <div class="rank-hint">
+          官方一分一段表 / 教育考试院查分页面可查；此位次直接决定推荐的准确度。
         </div>
       </div>
 
       <div v-if="scoreInput && !form.provinceValid" class="warn-box">
-        ⚠️ 请先在上一步选择省份，才能估算位次
+        ⚠️ 请先在上一步选择省份
       </div>
     </div>
 
@@ -175,92 +136,61 @@ watch(
   text-align: center;
   font-size: 13px;
   color: var(--slate-500);
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 .rank-card {
+  margin-top: 8px;
   background: white;
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 18px 20px;
   border: 1px solid var(--slate-100);
   box-shadow: var(--shadow-sm);
 }
-.rank-title {
-  font-size: 13px;
-  color: var(--slate-500);
+.rank-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--slate-700);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 12px;
 }
-.conf-badge {
-  padding: 3px 10px;
-  border-radius: var(--radius-full);
+.rank-required {
   font-size: 12px;
-  font-weight: 600;
+  color: var(--sunrise-600);
+  font-weight: 500;
 }
-.rank-value {
-  font-size: 34px;
-  font-weight: 800;
+.rank-input-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  border-bottom: 2px solid var(--slate-200);
+  padding-bottom: 8px;
+}
+.rank-input {
+  flex: 1;
+  font-size: 32px;
+  font-weight: 700;
   color: var(--slate-900);
-  margin: 8px 0 4px;
+  border: none;
+  outline: none;
+  background: transparent;
   font-family: -apple-system, 'SF Mono', monospace;
+}
+.rank-input::placeholder {
+  color: var(--slate-300);
+  font-weight: 500;
+}
+.rank-unit {
+  font-size: 16px;
+  color: var(--slate-500);
+  font-weight: 600;
 }
 .rank-hint {
   font-size: 12px;
   color: var(--slate-500);
-  margin-bottom: 12px;
-}
-.manual-btn {
-  width: 100%;
-  padding: 10px;
-  border-radius: var(--radius-md);
-  background: var(--sky-50);
-  color: var(--sky-700);
-  font-size: 13px;
-  font-weight: 600;
-}
-.manual-box {
   margin-top: 10px;
-  display: flex;
-  gap: 8px;
-}
-.manual-input {
-  flex: 1;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1.5px solid var(--slate-200);
-  font-size: 14px;
-  outline: none;
-}
-.manual-input:focus { border-color: var(--sky-500); }
-.manual-apply {
-  padding: 10px 18px;
-  background: var(--sky-500);
-  color: white;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 600;
-}
-.waiting-card {
-  background: linear-gradient(135deg, var(--sky-50), white);
-  border-radius: var(--radius-lg);
-  padding: 24px 20px;
-  border: 1px dashed var(--sky-300);
-  text-align: center;
-}
-.waiting-icon {
-  font-size: 32px;
-  margin-bottom: 8px;
-}
-.waiting-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--sky-800);
-  margin-bottom: 6px;
-}
-.waiting-text {
-  font-size: 12px;
-  color: var(--slate-500);
-  line-height: 1.6;
+  line-height: 1.5;
 }
 .warn-box {
   margin-top: 20px;

@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import type { FormState, PrimarySubject, SecondarySubject, RegionSelection, Weights } from '@/types'
-import { estimateRank } from '@/utils/rank'
 
 const initialState = (): FormState => ({
   province: '',
@@ -38,25 +37,9 @@ export const useFormStore = defineStore('form', {
     },
     setScore(score: number | null) {
       this.score = score
-      if (score && this.province && this.primarySubject) {
-        const result = estimateRank(score, this.province, this.primarySubject)
-        if (result.confidence !== 'red') {
-          this.rank = result.rank
-          this.rankConfidence = result.confidence
-          this.rankSource = result.source
-        }
-      }
     },
     setPrimarySubject(subject: PrimarySubject) {
       this.primarySubject = subject
-      if (this.score && this.province) {
-        const result = estimateRank(this.score, this.province, subject)
-        if (result.confidence !== 'red') {
-          this.rank = result.rank
-          this.rankConfidence = result.confidence
-          this.rankSource = result.source
-        }
-      }
     },
     toggleSecondary(subject: SecondarySubject) {
       const idx = this.secondarySubjects.indexOf(subject)
@@ -78,10 +61,10 @@ export const useFormStore = defineStore('form', {
     setWeights(weights: Weights) {
       this.weights = weights
     },
-    setRankManually(rank: number) {
+    setRankManually(rank: number | null) {
       this.rank = rank
-      this.rankSource = 'manual'
-      this.rankConfidence = 'orange'
+      this.rankSource = rank ? 'manual' : null
+      this.rankConfidence = null
     },
     setStep(step: number) {
       this.currentStep = step

@@ -7,4 +7,4 @@ export type DataSource = 'mock' | 'api'
 export const DATA_SOURCE: DataSource =
   (import.meta.env.VITE_DATA_SOURCE as DataSource) || 'mock'
 
-export const API_BASE = import.meta.env.VITE_API_BASE || '/api'
+export const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1'
