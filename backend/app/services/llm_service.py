@@ -10,11 +10,21 @@
                            解析 JSON ──▶ list[RecommendationItem]
 
 如果任一环节失败，抛 LLMError；上层可选择降级到 mock_data。
+
+★ 阶段5 RAG 增强
+--------------
+调 DeepSeek 之前，先用 ``rag_service.retrieve`` 从 Qdrant 里检索最相关的
+知识 chunks，拼进 system prompt 的 ``{retrieved_context}`` 段，让 LLM
+不敢再瞎编分数/位次。
+
+feature toggle：``RAG_ENABLED``（.env）。关掉时或检索异常时静默回退到
+原有的裸 LLM 逻辑，便于 Robin 做 AB 对比。函数签名/调用方均保持不变。
 """
 from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from typing import Any
 
@@ -24,6 +34,12 @@ from app.config import settings
 from app.schemas import RecommendationItem, RecommendationRequest
 
 logger = logging.getLogger(__name__)
+
+
+# ---------- RAG feature toggle ----------
+def _rag_enabled() -> bool:
+    """从环境变量读 RAG_ENABLED，默认关闭以保证不影响老链路。"""
+    return os.getenv("RAG_ENABLED", "false").lower() in ("1", "true", "yes")
 
 
 class LLMError(RuntimeError):
@@ -154,10 +170,67 @@ def build_user_prompt(req: RecommendationRequest) -> str:
 
 
 # ---------- DeepSeek 调用 ----------
+def _build_rag_context(req: RecommendationRequest) -> str:
+    """★ RAG 检索：把最相关的 chunks 拼成 knowledge block。
+
+    失败/关闭时返回空串，让上层无痛回退到裸 LLM 路径。
+    """
+    if not _rag_enabled():
+        return ""
+
+    # 延迟导入：RAG 模块依赖 torch / qdrant-client，未装环境下也不能让 LLM 服务直接 500
+    try:
+        from app.services.rag_service import retrieve  # noqa: WPS433
+    except Exception as e:  # pragma: no cover
+        logger.warning("[RAG] import failed, fallback to plain LLM: %s", e)
+        return ""
+
+    # 组装检索 query：省份 + 科类 + 分数 + 位次 + 意向
+    majors_txt = "、".join(req.majors) if req.majors else ""
+    query = (
+        f"{req.province}{req.primary_subject or ''}类"
+        f"{req.score}分，位次{req.rank}"
+    )
+    if majors_txt:
+        query = f"{query}，意向{majors_txt}"
+
+    filters: dict[str, Any] = {"province": req.province}
+
+    try:
+        chunks = retrieve(query, filters=filters, top_k=15)
+    except Exception as e:
+        logger.warning("[RAG] retrieve failed, fallback to plain LLM: %s", e)
+        return ""
+
+    if not chunks:
+        logger.info("[RAG] no hits for query=%r filters=%s", query, filters)
+        return ""
+
+    parts: list[str] = []
+    for c in chunks:
+        src = c.get("metadata", {}).get("source", "?")
+        parts.append(f"[来源: {src}]\n{c['text']}")
+    return "\n\n---\n\n".join(parts)
+
+
 async def call_deepseek(req: RecommendationRequest) -> dict[str, Any]:
     """调 DeepSeek Chat Completions（JSON 模式），返回解析后的 dict。"""
     if not settings.deepseek_api_key or settings.deepseek_api_key.startswith("sk-your"):
         raise LLMError("DEEPSEEK_API_KEY 未配置，请在 backend/.env 中填入真实 key")
+
+    # ★ RAG：把检索到的知识拼进 system prompt 顶部
+    retrieved_context = _build_rag_context(req)
+    if retrieved_context:
+        system_prompt = (
+            "以下是从权威高考数据库检索到的相关信息，请严格基于这些信息回答，"
+            "不要编造分数和位次。信息片段之间用 --- 分隔：\n\n"
+            f"{retrieved_context}\n\n"
+            "====================\n\n"
+            f"{SYSTEM_PROMPT}"
+        )
+        logger.info("[RAG] injected %d chars of retrieved context", len(retrieved_context))
+    else:
+        system_prompt = SYSTEM_PROMPT
 
     url = f"{settings.deepseek_base_url.rstrip('/')}/chat/completions"
     headers = {
@@ -167,7 +240,7 @@ async def call_deepseek(req: RecommendationRequest) -> dict[str, Any]:
     payload = {
         "model": settings.deepseek_model,
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": build_user_prompt(req)},
         ],
         "response_format": {"type": "json_object"},

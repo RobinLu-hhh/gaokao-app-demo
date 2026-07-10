@@ -49,3 +49,8 @@ mysql_data/
 
 # 个人临时目录
 .workbuddy/
+
+# RAG 模型与向量库
+backend/models/
+qdrant_data/
+backend/chroma_data/

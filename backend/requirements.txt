@@ -19,3 +19,15 @@ email-validator==2.2.0
 
 # === 日志 ===
 loguru==0.7.3
+
+# === 阶段5: RAG（本地 BGE-M3 + Qdrant + Reranker）===
+torch>=2.3
+# transformers 版本锁定：FlagEmbedding 1.4.0 用 dtype= kwarg 调 AutoModel.from_pretrained，
+# 该参数在 transformers 4.56+ 才被 XLMRoberta 接受；<=4.55 会报
+# "XLMRobertaModel.__init__() got an unexpected keyword argument 'dtype'"。
+# transformers 5.x 又移除了 XLMRobertaTokenizer.prepare_for_model 老 API，Reranker 会崩。
+# 4.57.6 是当前经实测同时兼容 embedding + reranker 的版本。
+transformers==4.57.6
+FlagEmbedding>=1.2.10
+qdrant-client>=1.11.0
+tiktoken>=0.7.0
