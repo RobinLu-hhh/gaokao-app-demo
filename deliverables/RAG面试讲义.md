@@ -403,6 +403,22 @@ def _build_filter(filters):
 
 **当前调用侧只用了 `{"province": req.province}`**，year/category 都没用。这是主动设计：year 过滤会丢趋势信号；category 4 大类信息互补，硬过滤不如让 rerank 权衡。
 
+
+
+被问"你项目的元数据过滤是怎么设计的"时可以答：
+
+> "**双层过滤 + 单字段起步 + 可扩展性预留**——
+>
+> **第一层**：灌库时从路径 + 内容抽 4 个字段（category / year / source / province）存进 Qdrant payload，其中 province 用了'路径匹配 + 内容匹配'双重策略保证覆盖率。
+>
+> **第二层**：检索时通过 `_build_filter` 把 dict 转成 Qdrant Filter，dense 和 sparse 双路 prefetch **同时**带上过滤，保证融合前的候选池 100% 满足业务约束。
+>
+> **当前实现**：`llm_service._build_rag_context` 只按 `province` 单字段过滤——因为省份是最硬的业务约束（广东考生不看湖南分数线），也是命中率最均衡的字段。
+>
+> **未来扩展**：`_build_filter` 已经支持任意 KV 组合，加 `year` `category` 只是调用方多传字段的事；但要真正生效需要在 Qdrant 建 payload index 提升过滤性能——这条我在 README 局限性里明确标注了。"
+
+一句话把"抽取策略、过滤时机、当前范围、扩展方案"全串起来了。
+
 ### 4.7 阈值 vs Top-K
 
 代码目前是**硬 top_k=15**，没有分数阈值过滤。理由：
