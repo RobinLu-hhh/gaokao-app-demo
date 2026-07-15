@@ -9,7 +9,7 @@
                                           ▼
                            解析 JSON ──▶ list[RecommendationItem]
 
-如果任一环节失败，抛 LLMError；上层可选择降级到 mock_data。
+如果任一环节失败，抛 LLMError；上层应返回 502 错误给前端。
 
 ★ 阶段5 RAG 增强
 --------------
@@ -95,6 +95,12 @@ SYSTEM_PROMPT = """# Role: 中国高考志愿填报 AI 规划顾问
      - safety：82-92
      - floor：94-99
    - confidence 标识逻辑：必须根据录取概率、位次波动、用户匹配度等因素综合评估，为每条记录选择最合适的 confidence 值。
+
+3. 数据来源使用规则（RAG 场景硬约束）
+   - 检索证据优先：若 user message 中提供了【检索片段】，涉及具体分数线、位次、招生计划数字等信息必须严格从片段中提取，不得基于训练记忆编造。
+   - 空证据兜底：若某院校/专业未出现在片段中，你可以基于通用知识补充推荐，但必须在 reason 中明确标注"（基于常识推断，非近年真实数据）"。
+   - 数字不确定标记：若片段提供的数据无法覆盖所需字段（如缺具体录取位次），estimatedRank 可给宽区间，并在 reason 中说明"位次区间基于同层次院校估算"。
+   - 溯源引用建议：涉及具体分数/位次的 reason，尽量在句末标注 "[来源: xxx.md]" 方便用户核对。
 
 ## Workflows
 
@@ -203,7 +209,7 @@ def _build_rag_context(req: RecommendationRequest) -> str:
         return ""
 
     if not chunks:
-        logger.info("[RAG] no hits for query=%r filters=%s", query, filters)
+        logger.warning("[RAG] empty result (miss OR filtered), fallback to plain LLM. query=%r filters=%s", query, filters)
         return ""
 
     parts: list[str] = []
@@ -218,19 +224,18 @@ async def call_deepseek(req: RecommendationRequest) -> dict[str, Any]:
     if not settings.deepseek_api_key or settings.deepseek_api_key.startswith("sk-your"):
         raise LLMError("DEEPSEEK_API_KEY 未配置，请在 backend/.env 中填入真实 key")
 
-    # ★ RAG：把检索到的知识拼进 system prompt 顶部
+    # ★ RAG：把检索到的知识拼进 user message（贴近用户档案，避免被 SYSTEM_PROMPT 稀释）
     retrieved_context = _build_rag_context(req)
+    user_content = build_user_prompt(req)
     if retrieved_context:
-        system_prompt = (
-            "以下是从权威高考数据库检索到的相关信息，请严格基于这些信息回答，"
-            "不要编造分数和位次。信息片段之间用 --- 分隔：\n\n"
+        user_content = (
+            "【检索片段】以下是从权威高考数据库检索到的相关信息，"
+            "请严格基于这些数字回答，不要编造。片段之间用 --- 分隔：\n\n"
             f"{retrieved_context}\n\n"
             "====================\n\n"
-            f"{SYSTEM_PROMPT}"
+            f"【考生档案】\n{user_content}"
         )
-        logger.info("[RAG] injected %d chars of retrieved context", len(retrieved_context))
-    else:
-        system_prompt = SYSTEM_PROMPT
+        logger.info("[RAG] injected %d chars of retrieved context into user message", len(retrieved_context))
 
     url = f"{settings.deepseek_base_url.rstrip('/')}/chat/completions"
     headers = {
@@ -240,8 +245,8 @@ async def call_deepseek(req: RecommendationRequest) -> dict[str, Any]:
     payload = {
         "model": settings.deepseek_model,
         "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": build_user_prompt(req)},
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_content},
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.7,

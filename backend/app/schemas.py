@@ -11,23 +11,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 # ---------- 通用枚举 ----------
-SubjectMode = Literal[
-    "traditional_arts",
-    "traditional_science",
-    "new_3plus3",
-    "new_3plus1plus2",
-]
-AdmissionMode = Literal[
-    "professional_parallel",
-    "major_group_parallel",
-    "school_parallel",
-]
 PrimarySubject = Literal["物理", "历史", ""]
 SecondarySubject = Literal["化学", "生物", "政治", "地理"]
 ConfidenceLevel = Literal["green", "yellow", "orange", "red"]
 TierKey = Literal["reach", "match", "safety", "floor"]
 SchoolLevel = Literal["985", "211", "双一流", "公办", "民办"]
-RankSource = Literal["exact", "interpolated", "extrapolated", "manual"]
 
 
 class CamelModel(BaseModel):
@@ -39,32 +27,6 @@ class CamelModel(BaseModel):
             [s.split("_")[0]] + [p.title() for p in s.split("_")[1:]]
         ),
     )
-
-
-# ---------- 省份元数据 ----------
-class ProvinceMeta(CamelModel):
-    code: str
-    name: str
-    subject_mode: SubjectMode
-    admission_mode: AdmissionMode
-    batch_count: int
-    hot: Optional[bool] = None
-
-
-# ---------- 分数查位次 ----------
-class RankLookupRequest(CamelModel):
-    province_code: str
-    year: int = 2025
-    primary_subject: PrimarySubject = ""
-    score: int = Field(ge=0, le=750)
-
-
-class RankLookupResult(CamelModel):
-    rank: int
-    same_score_count: Optional[int] = None
-    confidence: ConfidenceLevel
-    error_margin: str
-    source: RankSource
 
 
 # ---------- 冲稳保推荐 ----------

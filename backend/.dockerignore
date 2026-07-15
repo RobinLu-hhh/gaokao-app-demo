@@ -21,3 +21,7 @@ logs/
 
 # 测试
 tests/
+
+# RAG 模型权重（6.4 GB，通过 volume 挂载，绝不能进镜像）
+models/
+.cache/

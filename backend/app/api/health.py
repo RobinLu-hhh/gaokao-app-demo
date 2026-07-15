@@ -16,6 +16,6 @@ async def health() -> ApiResponse:
             "status": "ok",
             "app": settings.app_name,
             "version": settings.version,
-            "dataSource": settings.data_source,
+            "dataSource": "llm",
         }
     )

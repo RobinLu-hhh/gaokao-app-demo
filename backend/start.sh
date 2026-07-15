@@ -3,10 +3,7 @@
 #  高考志愿填报 · 后端一键启动脚本
 #
 #  用法:
-#    ./start.sh              # 默认 mysql 模式
-#    ./start.sh mock         # 使用写死 mock 数据
-#    ./start.sh mysql        # 从 MySQL 读取（阶段2 已初始化后可用）
-#    ./start.sh llm          # 走 DeepSeek 大模型生成（需 .env 配 DEEPSEEK_API_KEY）
+#    ./start.sh              # 启动 LLM + RAG 服务
 #    ./start.sh -h           # 查看帮助
 #
 #  环境变量:
@@ -31,17 +28,17 @@ warn() { printf "${YELLOW}⚠${NC} %s\n" "$*"; }
 die()  { printf "${RED}✗${NC} %s\n" "$*" >&2; exit 1; }
 
 # ---------- 参数解析 ----------
-MODE="${1:-mysql}"
+MODE="${1:-}"
 PORT="${PORT:-8000}"
 
-case "$MODE" in
-  mock|mysql|llm) ;;
+case "${MODE:-}" in
+  ""|llm) ;;
   -h|--help)
     sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *)
-    die "未知参数：${MODE}。用法：./start.sh [mock|mysql|llm]（-h 查看帮助）"
+    die "未知参数：${MODE}。用法：./start.sh（-h 查看帮助）"
     ;;
 esac
 
@@ -54,7 +51,7 @@ if [ -f "/.dockerenv" ] || [ -n "${IN_DOCKER:-}" ] || [ -n "${KUBERNETES_SERVICE
   IN_CONTAINER=true
 fi
 
-printf "\n${BOLD}🚀 启动 高考志愿填报后端${NC}  ${CYAN}mode=%s  port=%s  container=%s${NC}\n\n" "${MODE}" "${PORT}" "${IN_CONTAINER}"
+printf "\n${BOLD}🚀 启动 高考志愿填报后端${NC}  ${CYAN}port=%s  container=%s${NC}\n\n" "${PORT}" "${IN_CONTAINER}"
 
 # ---------- 1. Python venv（容器内跳过）----------
 if [ "$IN_CONTAINER" = false ]; then
@@ -73,13 +70,7 @@ fi
 # ---------- 2. Python 依赖（容器内已在 build 时安装，跳过检查）----------
 if [ "$IN_CONTAINER" = false ]; then
   NEED_INSTALL=false
-  python -c "import fastapi, uvicorn, pydantic" 2>/dev/null || NEED_INSTALL=true
-  if [ "$MODE" = "mysql" ]; then
-    python -c "import sqlalchemy, aiomysql, cryptography" 2>/dev/null || NEED_INSTALL=true
-  fi
-  if [ "$MODE" = "llm" ]; then
-    python -c "import httpx" 2>/dev/null || NEED_INSTALL=true
-  fi
+  python -c "import fastapi, uvicorn, pydantic, sqlalchemy, aiomysql, cryptography, httpx" 2>/dev/null || NEED_INSTALL=true
 
   if [ "$NEED_INSTALL" = true ]; then
     log "安装/更新依赖 (pip install -r requirements.txt) ..."
@@ -88,8 +79,7 @@ if [ "$IN_CONTAINER" = false ]; then
   ok "Python 依赖就绪"
 fi
 
-# ---------- 3. MySQL 检查（仅 mysql 模式）----------
-if [ "$MODE" = "mysql" ]; then
+# ---------- 3. MySQL 检查（用户体系 auth/profile 需要）----------
   # 3.1 服务是否在跑
   if [ "$IN_CONTAINER" = false ]; then
     if ! lsof -nP -iTCP:3306 -sTCP:LISTEN >/dev/null 2>&1; then
@@ -133,7 +123,7 @@ async def main():
         await conn.execute(text("SELECT 1"))
         # 表存在吗？
         try:
-            r = await conn.execute(text("SELECT COUNT(*) FROM provinces"))
+            r = await conn.execute(text("SELECT COUNT(*) FROM users"))
             n = r.scalar_one()
         except Exception as e:
             print(f"NO_TABLE: {e}")
@@ -153,12 +143,16 @@ PY
 
   case "$DB_CHECK_OUTPUT" in
     OK:*)
-      ok "数据库连通 (provinces ${DB_CHECK_OUTPUT#OK: } 条)"
+      ok "数据库连通 (users ${DB_CHECK_OUTPUT#OK: } 条)"
       ;;
-    EMPTY|NO_TABLE:*)
-      warn "数据库尚未初始化或表为空。请先执行："
-      printf "  ${CYAN}python -m scripts.init_db && python -m scripts.seed${NC}\n"
-      die "初始化未完成，无法启动 mysql 模式"
+    EMPTY)
+      # users 表已存在但无数据 —— fresh install 的正常状态，直接放行
+      ok "数据库连通 (users 表已就绪，暂无用户)"
+      ;;
+    NO_TABLE:*)
+      warn "数据库尚未初始化（users 表不存在）：${DB_CHECK_OUTPUT#NO_TABLE: }"
+      printf "  请检查 init.sql 是否被 mysql 首次启动执行过\n"
+      die "初始化未完成，无法启动"
       ;;
     NO_CONN:*)
       printf "${RED}数据库连接失败：${NC}\n"
@@ -172,11 +166,9 @@ PY
       warn "数据库检查异常：$DB_CHECK_OUTPUT"
       ;;
   esac
-fi
 
-# ---------- 3.5 LLM 密钥检查（仅 llm 模式）----------
-if [ "$MODE" = "llm" ]; then
-  KEY_CHECK=$(python <<'PY' 2>&1 || true
+# ---------- 3.5 LLM 密钥检查 ----------
+KEY_CHECK=$(python <<'PY' 2>&1 || true
 import sys
 sys.path.insert(0, ".")
 from app.config import settings
@@ -194,13 +186,12 @@ PY
     MISSING)
       warn "DEEPSEEK_API_KEY 未配置或仍是默认占位符"
       printf "  请在 ${CYAN}backend/.env${NC} 中填入真实 key\n"
-      die "LLM 模式需要有效的 DeepSeek key"
+      die "需要有效的 DeepSeek key"
       ;;
     *)
       warn "LLM key 检查异常：$KEY_CHECK"
       ;;
   esac
-fi
 
 # ---------- 4. 端口占用检查（容器内跳过）----------
 if [ "$IN_CONTAINER" = false ]; then
@@ -211,7 +202,6 @@ if [ "$IN_CONTAINER" = false ]; then
 fi
 
 # ---------- 5. 启动 ----------
-export DATA_SOURCE="$MODE"
 
 printf "\n${BOLD}📡 服务地址${NC}\n"
 printf "   • 主站      http://127.0.0.1:%s\n" "$PORT"

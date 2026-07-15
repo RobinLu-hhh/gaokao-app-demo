@@ -40,10 +40,7 @@ class Settings:
     host: str = "0.0.0.0"
     port: int = 8000
 
-    # 数据源开关：mock（阶段1）/ mysql（阶段2）/ llm（阶段3）
-    data_source: str = os.getenv("DATA_SOURCE", "mock")
-
-    # ---- MySQL 连接（仅 data_source=mysql 时生效）----
+    # ---- MySQL 连接（用户体系：auth / profile）----
     mysql_host: str = os.getenv("MYSQL_HOST", "127.0.0.1")
     mysql_port: int = int(os.getenv("MYSQL_PORT", "3306"))
     mysql_user: str = os.getenv("MYSQL_USER", "gaokao_app")
@@ -51,13 +48,11 @@ class Settings:
     mysql_db: str = os.getenv("MYSQL_DB", "gaokao_zhiyuan")
     mysql_echo: bool = os.getenv("MYSQL_ECHO", "").lower() in ("1", "true", "yes")
 
-    # ---- DeepSeek LLM（仅 data_source=llm 时生效）----
+    # ---- DeepSeek LLM ----
     deepseek_api_key: str = os.getenv("DEEPSEEK_API_KEY", "")
     deepseek_base_url: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
     deepseek_model: str = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
     deepseek_timeout: float = float(os.getenv("DEEPSEEK_TIMEOUT", "60"))
-    llm_fallback_to_mock: bool = os.getenv("LLM_FALLBACK_TO_MOCK", "true").lower() in ("1", "true", "yes")
-
     # ---- JWT ----
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me-in-production-please")
     jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")

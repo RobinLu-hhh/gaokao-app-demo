@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.api import auth, health, profile, provinces, rank, recommendations
+from app.api import auth, health, profile, recommendations
 from app.config import settings
 from app.core.logging_config import request_logging_middleware, setup_logging
 
@@ -21,7 +21,7 @@ setup_logging(level="INFO")
 app = FastAPI(
     title=settings.app_name,
     version=settings.version,
-    description="高考志愿填报后端服务 —— 阶段1（mock 通路验证）",
+    description="高考志愿填报后端服务 —— LLM + RAG 智能推荐",
 )
 
 app.add_middleware(BaseHTTPMiddleware, dispatch=request_logging_middleware)
@@ -38,8 +38,6 @@ app.add_middleware(
 # 统一挂载在 /api/v1 前缀下
 API_PREFIX = "/api/v1"
 app.include_router(health.router, prefix=API_PREFIX)
-app.include_router(provinces.router, prefix=API_PREFIX)
-app.include_router(rank.router, prefix=API_PREFIX)
 app.include_router(recommendations.router, prefix=API_PREFIX)
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(profile.router, prefix=API_PREFIX)
@@ -53,8 +51,6 @@ async def root():
         "docs": "/docs",
         "endpoints": [
             f"{API_PREFIX}/health",
-            f"{API_PREFIX}/provinces",
-            f"{API_PREFIX}/rank/lookup",
             f"{API_PREFIX}/recommendations",
             f"{API_PREFIX}/auth/send-code",
             f"{API_PREFIX}/auth/register",

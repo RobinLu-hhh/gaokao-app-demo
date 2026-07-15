@@ -30,6 +30,9 @@ TOP_SPARSE: int = int(os.getenv("RAG_TOP_K_SPARSE", "60"))
 TOP_FUSED: int = int(os.getenv("RAG_TOP_K_FUSED", "40"))
 TOP_RERANK: int = int(os.getenv("RAG_TOP_K_RERANK", "15"))
 QDRANT_TIMEOUT: float = float(os.getenv("QDRANT_TIMEOUT", "10"))
+# ★ P0：相关性阈值。低于此值的 chunk 被视为"弱相关"丢弃，触发上层裸 LLM 兜底。
+# BGE-Reranker 分数无严格上界，0.3 是保守起点，可根据实际召回质量微调。
+RELEVANCE_THRESHOLD: float = float(os.getenv("RAG_RELEVANCE_THRESHOLD", "0.3"))
 
 
 class RAGError(RuntimeError):
@@ -155,9 +158,24 @@ def retrieve(
         raise RAGError(f"Reranker 打分失败：{e}") from e
 
     ranked = sorted(zip(fused, scores), key=lambda x: x[1], reverse=True)[:top_k]
+
+    # ★ P0：相关性阈值过滤。低于阈值的弱相关 chunk 全部丢弃，
+    # 若全部被过滤则返回空列表，让上层触发裸 LLM 兜底，避免低质量片段误导 LLM。
+    max_score = max(scores) if scores else 0.0
+    min_score = min(scores) if scores else 0.0
+    kept = [(p, s) for p, s in ranked if s >= RELEVANCE_THRESHOLD]
+    if not kept:
+        logger.warning(
+            f"[RAG] all top_k below threshold {RELEVANCE_THRESHOLD} "
+            f"(max={max_score:.3f} min={min_score:.3f}), fallback to plain LLM. "
+            f"query={query[:60]!r} filters={filters}"
+        )
+        return []
+
     logger.info(
         f"[RAG] query={query[:60]!r} filters={filters} "
-        f"fused={len(fused)} -> top_k={len(ranked)}"
+        f"fused={len(fused)} -> top_k={len(ranked)} -> kept={len(kept)} "
+        f"(score range {min_score:.3f}~{max_score:.3f}, threshold={RELEVANCE_THRESHOLD})"
     )
 
     return [
@@ -166,7 +184,7 @@ def retrieve(
             "score": float(s),
             "metadata": {k: v for k, v in p.payload.items() if k != "text"},
         }
-        for p, s in ranked
+        for p, s in kept
     ]
 
 

@@ -1,22 +1,28 @@
 # ============================================================
-# 高考志愿填报 · Docker Compose 部署
+# 高考志愿填报 · Docker Compose 部署（LLM + RAG 版）
 # ============================================================
 #
 # 快速启动：
-#   1. 确保根目录有 .env 文件（已从 .env.docker 复制并填值）
-#   2. docker compose up -d --build
-#   3. 访问 http://<服务器IP>
+#   1. 首次：cp .env.docker .env  并填入真实 DEEPSEEK_API_KEY / JWT_SECRET / SMTP_*
+#   2. 确认 backend/models/bge-m3 和 backend/models/bge-reranker-v2-m3 已下载
+#      （宿主机路径，两个模型合计 6.4 GB，会以只读方式挂进容器）
+#   3. docker compose up -d --build
+#   4. 首次启动后灌一次 RAG 库（约 5–10 分钟）：
+#        docker compose exec backend python scripts/ingest_rag.py \
+#            --data-dir /app/knowledge_base
+#   5. 访问 http://<服务器IP>
 #
 # 服务清单：
-#   mysql    → MySQL 8.0，数据持久化到 ./mysql_data
-#   backend  → FastAPI + uvicorn，端口 8000（仅内网）
-#   frontend → Nginx 反向代理 + Vue 静态文件，端口 80（对外）
+#   mysql    → MySQL 8.0，仅用于 auth/profile（业务推荐不再读 MySQL）
+#   qdrant   → Qdrant 向量库，RAG 混合检索
+#   backend  → FastAPI + BGE-m3 + BGE-reranker + DeepSeek，端口 8000（仅内网）
+#   frontend → Nginx + Vue 静态文件，端口 80（对外）
 # ============================================================
 
 name: gaokao
 
 services:
-  # ---- MySQL ----
+  # ---- MySQL（保留：auth / profile 路由需要）----
   mysql:
     image: mysql:8.0
     container_name: gaokao-mysql
@@ -38,7 +44,25 @@ services:
       retries: 10
       start_period: 30s
 
-  # ---- FastAPI 后端 ----
+  # ---- Qdrant 向量库（RAG）----
+  qdrant:
+    image: qdrant/qdrant:v1.11.0
+    container_name: gaokao-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"   # REST（仅内网）
+      - "127.0.0.1:6334:6334"   # gRPC（仅内网）
+    volumes:
+      - ./qdrant_data:/qdrant/storage
+    healthcheck:
+      # Qdrant slim 镜像里没有 curl/wget，用 bash 内置 /dev/tcp 探端口
+      test: ["CMD-SHELL", "timeout 3 bash -c '</dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ---- FastAPI 后端（LLM + RAG）----
   backend:
     build:
       context: ./backend
@@ -48,27 +72,50 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
     environment:
-      # 数据源
-      DATA_SOURCE: ${DATA_SOURCE:-llm}
-      # MySQL（Docker 内部用服务名 mysql 通讯）
+      # ---- 数据源：固定为 llm（业务接口全部走大模型 + RAG）----
+      DATA_SOURCE: llm
+      LLM_FALLBACK_TO_MOCK: "false"
+
+      # ---- MySQL（Docker 内部用服务名 mysql 通讯）----
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_USER: ${MYSQL_USER:-gaokao_app}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DB: ${MYSQL_DB:-gaokao_zhiyuan}
       MYSQL_ECHO: "false"
-      # DeepSeek
+
+      # ---- DeepSeek ----
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       DEEPSEEK_TIMEOUT: ${DEEPSEEK_TIMEOUT:-60}
-      LLM_FALLBACK_TO_MOCK: ${LLM_FALLBACK_TO_MOCK:-true}
-      # JWT
+
+      # ---- RAG ----
+      RAG_ENABLED: "true"
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-gaokao_knowledge}
+      QDRANT_TIMEOUT: ${QDRANT_TIMEOUT:-10}
+      EMBEDDING_MODEL_PATH: /app/models/bge-m3
+      RERANKER_MODEL_PATH: /app/models/bge-reranker-v2-m3
+      DEVICE: cpu                                # 容器内没有 MPS/CUDA，强制 CPU
+      RAG_EMBED_BATCH_SIZE: ${RAG_EMBED_BATCH_SIZE:-4}
+      RAG_TOP_K_DENSE: ${RAG_TOP_K_DENSE:-60}
+      RAG_TOP_K_SPARSE: ${RAG_TOP_K_SPARSE:-60}
+      RAG_TOP_K_FUSED: ${RAG_TOP_K_FUSED:-40}
+      RAG_TOP_K_RERANK: ${RAG_TOP_K_RERANK:-15}
+      # ★ P0：相关性阈值。Reranker 分数低于此值的 chunk 视为弱相关丢弃，
+      #    保证注入 LLM 的上下文都是强相关，避免"检索到了但没用"的假阳性。
+      RAG_RELEVANCE_THRESHOLD: ${RAG_RELEVANCE_THRESHOLD:-0.3}
+
+      # ---- JWT ----
       JWT_SECRET: ${JWT_SECRET}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_HOURS: ${JWT_EXPIRE_HOURS:-168}
-      # SMTP
+
+      # ---- SMTP ----
       SMTP_HOST: ${SMTP_HOST:-smtp.qq.com}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_SSL: ${SMTP_SSL:-true}
@@ -77,8 +124,16 @@ services:
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-高考志愿填报助手}
       CODE_TTL_SECONDS: ${CODE_TTL_SECONDS:-600}
       CODE_RESEND_INTERVAL: ${CODE_RESEND_INTERVAL:-60}
-      # CORS
+
+      # ---- CORS ----
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      # RAG 模型（只读挂载，宿主机 6.4 GB，不进镜像）
+      - ./backend/models:/app/models:ro
+      # 知识库 markdown，供 scripts/ingest_rag.py 一次性灌库使用
+      - ./高考志愿填报数据库:/app/knowledge_base:ro
+      # 日志持久化
+      - ./backend/logs:/app/logs
 
   # ---- Nginx + 前端静态文件 ----
   frontend:
@@ -86,9 +141,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        # 构建时注入 API 地址（如需静态配置）
         VITE_API_BASE: ${VITE_API_BASE:-/api/v1}
-        # 数据源：api = 走后端 LLM，mock = 前端内置假数据
         VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-api}
     container_name: gaokao-frontend
     restart: unless-stopped
@@ -96,17 +149,6 @@ services:
       - backend
     ports:
       - "80:80"
-
-  # ---- Qdrant 向量库（RAG）----
-  qdrant:
-    image: qdrant/qdrant:v1.11.0
-    container_name: qdrant
-    ports:
-      - "6333:6333"   # REST
-      - "6334:6334"   # gRPC
-    volumes:
-      - ./qdrant_data:/qdrant/storage
-    restart: unless-stopped
 
 volumes:
   mysql_data:

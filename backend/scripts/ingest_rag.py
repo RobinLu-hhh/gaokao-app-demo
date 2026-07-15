@@ -4,8 +4,8 @@
 ----
 1. 递归遍历 ``--data-dir`` 下所有 ``*.md``。
 2. 从相对路径提取元数据（category / year / province / source）。
-3. 分块：先按 markdown 表格切成 [表格块 / 非表格块]，表格整块不切；
-   非表格块用 tiktoken cl100k_base 按 512 token / 10% overlap 递归分块。
+3. 分块：层级递归分块 — 先按 #/##/### 标题切，再按表格边界切，
+   再按段落边界切，最后 token 滑窗硬切（512 token / 10% overlap）。
 4. 批量调 ``embedding_service.encode`` 得到 dense + sparse 双向量。
 5. 批量 upsert 到 Qdrant（Named Vectors + Sparse）。id 用
    ``md5(source::chunk_index)`` 稳定生成，重跑不会重复也不会漏。
@@ -168,25 +168,100 @@ def split_by_tables(text: str) -> list[tuple[str, bool]]:
     return parts
 
 
-def chunk_text(text: str, encoder) -> list[str]:
-    """按方案文档规则递归分块：表格整块保留；文本按 token 滑窗切。"""
-    chunks: list[str] = []
+def chunk_markdown(text: str, encoder, level: int = 1) -> list[str]:
+    """层级递归分块：标题 → 表格 → 段落 → 硬切 四级 fallback。
+
+    Args:
+        text: 待分块的 Markdown 文本。
+        encoder: tiktoken encoder，用于 token 计数。
+        level: 当前递归的标题层级（1=``#``, 2=``##``, 3=``###``）。
+
+    Returns:
+        分块后的文本片段列表。
+    """
+    # 终止条件：当前块 token 数已达标
+    if len(encoder.encode(text)) <= CHUNK_TOKENS:
+        stripped = text.strip()
+        return [stripped] if stripped else []
+
+    # ---- 第一优先级：按标题层级切 ----
+    if level <= 3:
+        # 使用零宽断言确保标题行本身保留在子块开头
+        heading_patterns = {
+            1: r"^(?=#{1}\s)",
+            2: r"^(?=#{2}\s)",
+            3: r"^(?=#{3}\s)",
+        }
+        pattern = heading_patterns[level]
+        segments = re.split(pattern, text, flags=re.MULTILINE)
+        segments = [s.strip() for s in segments if s.strip()]
+
+        # 如果只切出一个块（说明该级标题没命中），继续下一级
+        if len(segments) > 1:
+            chunks: list[str] = []
+            for seg in segments:
+                chunks.extend(chunk_markdown(seg, encoder, level=1))  # 每个子块重新从 level=1 开始
+            return chunks
+        else:
+            # 未命中该级标题，尝试更深的标题层级
+            return chunk_markdown(text, encoder, level=level + 1)
+
+    # ---- 第二优先级：按表格边界切 ----
+    # （level > 3 时走到这里：没有更深标题了）
+    result: list[str] = []
     for seg, is_table in split_by_tables(text):
         if is_table:
             seg = seg.strip()
             if seg:
-                chunks.append(seg)
+                result.append(seg)
             continue
 
-        tokens = encoder.encode(seg)
-        i = 0
-        step = max(1, CHUNK_TOKENS - OVERLAP)
-        while i < len(tokens):
-            piece = encoder.decode(tokens[i : i + CHUNK_TOKENS]).strip()
-            if piece:
-                chunks.append(piece)
-            i += step
+        # 非表格块
+        if len(encoder.encode(seg)) <= CHUNK_TOKENS:
+            seg = seg.strip()
+            if seg:
+                result.append(seg)
+        else:
+            # ---- 第三优先级：按段落边界（空行）切 ----
+            paragraphs = re.split(r"\n\n+", seg)
+            for para in paragraphs:
+                para = para.strip()
+                if not para:
+                    continue
+                if len(encoder.encode(para)) <= CHUNK_TOKENS:
+                    result.append(para)
+                else:
+                    # ---- 第四优先级：硬切 ----
+                    result.extend(_hard_cut(para, encoder))
 
+    return result
+
+
+def _hard_cut(text: str, encoder) -> list[str]:
+    """最后手段：无视语义结构，按 token 滑窗硬切。
+
+    Args:
+        text: 单段过长文本。
+        encoder: tiktoken encoder。
+
+    Returns:
+        硬切后的片段列表。
+    """
+    tokens = encoder.encode(text)
+    step = max(1, CHUNK_TOKENS - OVERLAP)
+    chunks: list[str] = []
+    i = 0
+    while i < len(tokens):
+        piece = encoder.decode(tokens[i : i + CHUNK_TOKENS]).strip()
+        if piece:
+            chunks.append(piece)
+        i += step
+    return chunks
+
+
+def chunk_text(text: str, encoder) -> list[str]:
+    """入口：层级递归分块 + 短块过滤。"""
+    chunks = chunk_markdown(text, encoder, level=1)
     return [c for c in chunks if len(c) >= MIN_CHUNK_CHARS]
 
 
